@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  LayoutDashboard, List, BarChart3, Bell, Plus, CreditCard, LogOut, Sparkles, Menu, X,
+  LayoutDashboard, List, BarChart3, Bell, Plus, CreditCard, LogOut, Sparkles, Menu, X, Settings,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import AddModal from './AddModal';
@@ -43,6 +43,16 @@ export default function AppShell({
   const signOut = async () => {
     await supabase.auth.signOut();
     window.location.href = '/';
+  };
+
+  const openBillingPortal = async () => {
+    const res = await fetch('/api/stripe/portal', { method: 'POST' });
+    const { url, error } = await res.json();
+    if (error) {
+      alert(error);
+      return;
+    }
+    window.location.href = url;
   };
 
   const tabLabel = NAV.find(n => pathname?.startsWith(n.href))?.label ?? 'Dashboard';
@@ -90,6 +100,14 @@ export default function AppShell({
 
         <div className="border-t border-slate-100 pt-4 mt-4">
           <div className="px-3 mb-3 text-xs text-slate-500 truncate">{email}</div>
+          {isPro && (
+            <button
+              onClick={openBillingPortal}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-500 hover:bg-slate-50 transition"
+            >
+              <Settings size={16} /> Manage subscription
+            </button>
+          )}
           <button
             onClick={signOut}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-500 hover:bg-slate-50 transition"
