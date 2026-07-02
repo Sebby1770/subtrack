@@ -23,15 +23,26 @@ export async function GET() {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      const send = (event: string, payload: unknown) =>
-        controller.enqueue(
-          encoder.encode(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`),
-        );
+      let timer: ReturnType<typeof setInterval>;
+
+      // Guard every enqueue: once the client disconnects the controller is
+      // closed and enqueue throws — stop the ticker instead of crashing.
+      const send = (event: string, payload: unknown): boolean => {
+        try {
+          controller.enqueue(
+            encoder.encode(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`),
+          );
+          return true;
+        } catch {
+          clearInterval(timer);
+          return false;
+        }
+      };
 
       send('snapshot', { count: subs.length });
 
       let ticks = 0;
-      const timer = setInterval(() => {
+      timer = setInterval(() => {
         ticks += 1;
         const upcoming = subs
           .map((s) => ({
@@ -41,7 +52,7 @@ export async function GET() {
               : null,
           }))
           .filter((u) => u.daysUntil !== null && u.daysUntil <= 7);
-        send('renewals', { tick: ticks, upcoming });
+        if (!send('renewals', { tick: ticks, upcoming })) return;
         if (ticks >= 12) {
           clearInterval(timer);
           controller.close();
