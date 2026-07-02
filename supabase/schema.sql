@@ -32,6 +32,47 @@ create table if not exists public.subscriptions (
 
 create index if not exists subscriptions_user_id_idx on public.subscriptions(user_id);
 
+-- Optional free-text notes (may be encrypted at the app layer; see lib/crypto.ts).
+alter table public.subscriptions add column if not exists notes text;
+
+-- ============ Query optimisation ============
+-- The alerts page runs `where user_id = ? order by next_charge_date`. This
+-- composite index serves both the filter and the ordering with no extra sort.
+create index if not exists subscriptions_user_next_charge_idx
+  on public.subscriptions (user_id, next_charge_date);
+
+-- Partial index for the hot path — rows that actually have an upcoming charge.
+create index if not exists subscriptions_upcoming_idx
+  on public.subscriptions (next_charge_date)
+  where next_charge_date is not null;
+
+-- ============ Analytics view ============
+-- Pre-shaped monthly spend per user/category for the dashboard. `security_invoker`
+-- makes the view honour the querying user's RLS (Postgres 15+/Supabase), so it
+-- only ever exposes that user's rows. Promote to a materialized view + scheduled
+-- refresh if it becomes a hot path.
+create or replace view public.subscription_monthly_spend
+  with (security_invoker = true) as
+select
+  user_id,
+  category,
+  sum(
+    case cycle
+      when 'yearly' then price / 12.0
+      when 'weekly' then price * 4.33
+      else price
+    end
+  ) as monthly_spend
+from public.subscriptions
+group by user_id, category;
+
+-- Scaling notes (documented, not applied — one Postgres comfortably runs this):
+--   * PARTITIONING: at high row counts, range-partition `subscriptions` by
+--     created_at (monthly) so cold data can be pruned or archived cheaply.
+--   * SHARDING: for multi-tenant scale-out, shard by hash(user_id) across
+--     databases; the user_id-scoped RLS and indexes above keep every query
+--     shard-local. See ARCHITECTURE.md.
+
 -- ============ Row Level Security ============
 alter table public.profiles enable row level security;
 alter table public.subscriptions enable row level security;

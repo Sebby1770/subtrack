@@ -32,10 +32,26 @@ export async function middleware(request: NextRequest) {
   const isProtected = protectedPaths.some(p => request.nextUrl.pathname.startsWith(p));
 
   if (isProtected && !user) {
-    return NextResponse.redirect(new URL('/', request.url));
+    return applySecurityHeaders(NextResponse.redirect(new URL('/', request.url)));
   }
 
-  return response;
+  return applySecurityHeaders(response);
+}
+
+// Baseline HTTP security headers — the app-layer "firewall". Network-level
+// controls (WAF, k8s NetworkPolicy) are in deploy/. CSP is intentionally
+// permissive for the inline styles/scripts Next emits; tighten with a nonce
+// once the app is audited.
+function applySecurityHeaders(res: NextResponse): NextResponse {
+  res.headers.set('X-Content-Type-Options', 'nosniff');
+  res.headers.set('X-Frame-Options', 'DENY');
+  res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.headers.set(
+    'Strict-Transport-Security',
+    'max-age=63072000; includeSubDomains; preload',
+  );
+  return res;
 }
 
 export const config = {

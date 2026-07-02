@@ -1,0 +1,40 @@
+// gRPC contract for subtrack's analytics/RPC surface.
+//
+// The app currently exposes these methods over JSON at POST /api/rpc (see
+// app/api/rpc/route.ts). This .proto is the typed contract for promoting that
+// to a real gRPC service — the "RPC" concept, made explicit and versioned.
+syntax = "proto3";
+
+package subtrack.v1;
+
+service Subscriptions {
+  // Aggregate monthly/yearly spend and a per-category breakdown.
+  rpc Summary(SummaryRequest) returns (SummaryResponse);
+  // Project spend for the next N months.
+  rpc Forecast(ForecastRequest) returns (ForecastResponse);
+}
+
+message SummaryRequest {
+  string user_id = 1;
+}
+
+message SummaryResponse {
+  int32 count = 1;
+  double monthly = 2;
+  double yearly = 3;
+  map<string, double> by_category = 4;
+}
+
+message ForecastRequest {
+  string user_id = 1;
+  int32 periods = 2; // months ahead (default 6)
+}
+
+message ForecastPoint {
+  string month = 1; // YYYY-MM
+  double projected = 2;
+}
+
+message ForecastResponse {
+  repeated ForecastPoint points = 1;
+}

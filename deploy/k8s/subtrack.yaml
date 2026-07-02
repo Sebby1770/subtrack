@@ -1,0 +1,100 @@
+# Kubernetes manifests for self-hosting subtrack (as an alternative to Vercel).
+#
+#   kubectl apply -f deploy/k8s/subtrack.yaml
+#
+# Demonstrates: containerised deployment, a load-balanced Service + Ingress,
+# liveness/readiness probes (availability), a HorizontalPodAutoscaler
+# (throughput scaling), a NetworkPolicy (firewall), and secrets kept out of the
+# image. Point `image:` at your registry build.
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: subtrack-secrets
+type: Opaque
+stringData:
+  SUPABASE_SERVICE_ROLE_KEY: "REPLACE_ME"
+  STRIPE_SECRET_KEY: "REPLACE_ME"
+  STRIPE_WEBHOOK_SECRET: "REPLACE_ME"
+  APP_ENCRYPTION_KEY: "REPLACE_ME"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: subtrack
+  labels: { app: subtrack }
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: subtrack }
+  template:
+    metadata:
+      labels: { app: subtrack }
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/sebby1770/subtrack:latest
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - secretRef: { name: subtrack-secrets }
+          env:
+            - name: NEXT_PUBLIC_SUPABASE_URL
+              value: "https://YOUR-PROJECT.supabase.co"
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+          livenessProbe:
+            httpGet: { path: /api/health, port: 3000 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { path: /api/ready, port: 3000 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: subtrack
+spec:
+  type: LoadBalancer
+  selector: { app: subtrack }
+  ports:
+    - port: 80
+      targetPort: 3000
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: subtrack
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: subtrack
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: subtrack-allow-web
+spec:
+  podSelector:
+    matchLabels: { app: subtrack }
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 3000

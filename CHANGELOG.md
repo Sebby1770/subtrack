@@ -1,0 +1,55 @@
+# Changelog
+
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+this project adheres to [Semantic Versioning](https://semver.org/).
+
+## [1.1.0] — 2026-07-02
+
+Backend platform release. The product surface is unchanged; underneath, subtrack
+gains a hardened API layer, observability, caching, real-time, and the
+container/orchestration/serverless scaffolding to run at scale.
+
+### Added
+- **API middleware** (`lib/api.ts` `withApi`): per-request id, structured access
+  logging, uniform error handling, and per-caller token-bucket **rate limiting**
+  (429 + `Retry-After` / `X-RateLimit-*`).
+- **Structured logging** (`lib/logger.ts`) — JSON lines, request-id correlated.
+- **Caching** (`lib/cache.ts`) — TTL cache + `cached()`; `Cache-Control` and
+  `stale-while-revalidate` on read endpoints.
+- **Input validation** with **zod** (`lib/validation.ts`) on create/update.
+- **New endpoints**: `/api/health`, `/api/ready` (probes), `/api/stream` (SSE
+  renewals), `/api/rpc` (typed RPC), `/api/export` (JSON + AES-256-GCM),
+  `/api/analytics/summary` (cached). `PATCH /api/subscriptions/:id` added.
+- **Encryption** (`lib/crypto.ts`) — AES-256-GCM for exports/backups.
+- **Spend forecasting** (`lib/forecast.ts`) — OLS baseline; TensorFlow path documented.
+- **Event bus** (`lib/events.ts`) — publishes `subscription.created`; pluggable
+  Kafka/RabbitMQ/SQS driver.
+- **Security headers** in `middleware.ts` (HSTS, X-Frame-Options, nosniff, …).
+- **Database**: `notes` column, composite + partial indexes, and an RLS-safe
+  `subscription_monthly_spend` analytics view in `supabase/schema.sql`.
+- **Containers**: multi-stage `Dockerfile` (Next standalone), `.dockerignore`,
+  `docker-compose.yml` (app + Postgres + Redis).
+- **Kubernetes** (`deploy/k8s/subtrack.yaml`): Deployment, LoadBalancer Service,
+  HPA, NetworkPolicy, secrets.
+- **Serverless tier** (`serverless/`): Lambda + SQS + S3 + DynamoDB — renewal
+  reminders (with a DLQ) and nightly encrypted S3 backups.
+- **gRPC contract** (`proto/subtrack.proto`) for the RPC surface.
+- **CI/CD**: `.github/workflows/ci.yml` (typecheck + lint + build) and
+  `deploy.yml` (Vercel). `.eslintrc.json` added; `typecheck` npm script.
+- **Docs**: `ARCHITECTURE.md`, `CONTRIBUTING.md`, this changelog.
+
+### Changed
+- `GET /api/subscriptions` is now short-cached; `POST` is validated, emits a
+  domain event, and returns `201`.
+- **Security**: bumped Next `14.2.13 → 14.2.35` to pick up framework security
+  patches. `poweredByHeader` disabled; `output: 'standalone'` for Docker.
+
+### Verified
+- `npm run typecheck`, `npm run lint`, and a full `npm run build` all pass
+  (15 routes generated, middleware compiled) with placeholder env.
+
+## [1.0.0] — 2026-05-06
+
+### Added
+- Initial SaaS: Supabase auth + RLS, subscription CRUD, dashboard/analytics/
+  alerts, auto-categorisation, and a Stripe Pro tier with a hardened webhook.
