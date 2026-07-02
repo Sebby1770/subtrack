@@ -10,6 +10,11 @@ gains a hardened API layer, observability, caching, real-time, and the
 container/orchestration/serverless scaffolding to run at scale.
 
 ### Added
+- **Animated UI** (`components/AnimatedContent.tsx`): a scroll/mount reveal
+  wrapper (reactbits-style, GSAP) that springs the landing hero, feature list,
+  and dashboard cards into view with a stagger. Triggered by an
+  IntersectionObserver (reliable through Next hydration) and respects
+  `prefers-reduced-motion`.
 - **API middleware** (`lib/api.ts` `withApi`): per-request id, structured access
   logging, uniform error handling, and per-caller token-bucket **rate limiting**
   (429 + `Retry-After` / `X-RateLimit-*`).
