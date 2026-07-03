@@ -3,6 +3,20 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] — 2026-07-03
+
+### Added
+- **Test suite** (`tests/lib.test.ts`, vitest): 22 unit tests covering the
+  entire platform layer — the token-bucket **rate limiter** (burst, timed
+  refill, capacity clamp, per-key isolation, proxy-header client keys), the
+  TTL **cache** (expiry, hit/miss reporting, prefix invalidation), the zod
+  **validation** schemas (coercion, trimming, partial updates, error
+  flattening), **AES-256-GCM crypto** (round-trip, tamper rejection via the
+  auth tag, unconfigured-key behaviour), the OLS **forecast** (flat/rising/
+  clamped-at-zero, year-boundary month labels), and the money/category
+  **utils**. Time-dependent behaviour is tested with fake timers.
+- `npm test` script; CI now runs **typecheck → lint → test → build**.
+
 ## [1.1.0] — 2026-07-02
 
 Backend platform release. The product surface is unchanged; underneath, subtrack
