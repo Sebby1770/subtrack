@@ -45,6 +45,9 @@ export default function LandingClient() {
           </div>
           <span className="display text-xl font-medium">SubTrack</span>
         </div>
+        <a href="/status" className="text-sm text-slate-500 hover:text-slate-900">
+          Status
+        </a>
       </nav>
 
       {/* Hero + auth */}

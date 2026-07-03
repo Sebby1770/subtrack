@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger, newRequestId } from './logger';
 import { clientKey, rateLimit, type RateLimitOptions } from './rate-limit';
+import { recordError, recordRateLimited, recordRequest } from './metrics';
 
 export interface ApiContext {
   requestId: string;
@@ -19,10 +20,12 @@ export function withApi(handler: Handler, opts: WithApiOptions = {}) {
     const requestId = newRequestId();
     const started = Date.now();
     const path = new URL(req.url).pathname;
+    recordRequest(`${req.method} ${path}`);
 
     if (opts.rateLimit) {
       const rl = rateLimit(`${req.method}:${path}:${clientKey(req)}`, opts.rateLimit);
       if (!rl.allowed) {
+        recordRateLimited();
         logger.warn('rate_limited', { requestId, path, method: req.method });
         return NextResponse.json(
           { error: 'Too many requests', requestId },
@@ -51,6 +54,7 @@ export function withApi(handler: Handler, opts: WithApiOptions = {}) {
       });
       return res;
     } catch (err) {
+      recordError();
       logger.error('unhandled_error', {
         requestId,
         path,

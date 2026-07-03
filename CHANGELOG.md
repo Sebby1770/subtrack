@@ -3,6 +3,35 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] — 2026-07-04
+
+### Added
+- **Public `/status` page** — a live system-status dashboard probed from the
+  browser every 5s: API liveness and database readiness (with client-measured
+  latency and an operational/degraded pill), plus this replica's counters —
+  requests and **QPS** (computed from counter deltas), **cache hit ratio**,
+  **rate-limited (429) count**, **error count**, and uptime. Linked from the
+  landing nav. Exposes no user data.
+- **`/api/metrics`** — operational counters as JSON (consumed by `/status`)
+  or Prometheus text (`?format=prometheus`) for scrapers, backed by a new
+  `lib/metrics.ts` incremented from `withApi()` (requests per route, errors,
+  rate-limited) and `cached()` (hits/misses).
+- **"Renewals radar" dashboard widget** (`components/LiveRenewals.tsx`) — a
+  live upcoming-charges feed consuming the `/api/stream` **Server-Sent Events**
+  endpoint, with an automatic **short-polling** fallback and a badge showing
+  which transport is active.
+- Five new metrics tests (27 total), including Prometheus exposition-format
+  validation and the `cached()` integration.
+
+### Fixed
+- **Cross-route state was not shared.** Next.js bundles each route separately,
+  so the in-process cache, rate-limiter buckets, and metrics counters each
+  existed once *per route bundle* — e.g. `POST /api/subscriptions` could not
+  invalidate the cache copy used by `/api/rpc`, and per-route rate limits ran
+  against private bucket maps. All three singletons now live on `globalThis`
+  (the standard Next.js pattern). Found by probing the running server during
+  browser verification.
+
 ## [1.2.0] — 2026-07-03
 
 ### Added

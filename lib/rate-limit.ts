@@ -17,7 +17,10 @@ interface Bucket {
   last: number;
 }
 
-const buckets = new Map<string, Bucket>();
+// On globalThis so every route bundle shares one bucket map — otherwise each
+// Next.js route enforces its limit against a private copy of the state.
+const globalStore = globalThis as unknown as { __subtrackRateBuckets?: Map<string, Bucket> };
+const buckets = (globalStore.__subtrackRateBuckets ??= new Map<string, Bucket>());
 
 export interface RateLimitOptions {
   /** Bucket capacity (max burst). */

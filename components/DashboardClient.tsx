@@ -5,6 +5,7 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { Calendar } from 'lucide-react';
 import { Subscription, toMonthly, fmt, CATEGORY_COLORS, daysBetween, daysSince } from '@/lib/utils';
 import AnimatedContent from '@/components/AnimatedContent';
+import LiveRenewals from '@/components/LiveRenewals';
 
 export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   const monthlyTotal = subs.reduce((a, s) => a + toMonthly(s), 0);
@@ -117,6 +118,10 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
           </ResponsiveContainer>
         </AnimatedContent>
       </div>
+
+      <AnimatedContent distance={50} duration={0.7} delay={0.26}>
+        <LiveRenewals />
+      </AnimatedContent>
     </div>
   );
 }
