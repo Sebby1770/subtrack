@@ -12,6 +12,33 @@ A production-ready SaaS for tracking and managing subscriptions. Built with Next
 - $5/mo Pro tier via Stripe Checkout, gated AI features
 - Mobile responsive
 
+## Platform & operations (v1.1)
+
+The product is unchanged; underneath it now has a real backend platform. See
+[ARCHITECTURE.md](ARCHITECTURE.md) for how each concept maps to code, and
+[CHANGELOG.md](CHANGELOG.md) for the full list.
+
+- **Hardened API layer** — every route runs through `withApi()`: a request id,
+  structured JSON access logs, consistent error handling, and **per-caller
+  token-bucket rate limiting** (429 + `Retry-After`).
+- **Validation** — request bodies are validated with **zod** (`lib/validation.ts`).
+- **Caching** — an in-process TTL cache (`lib/cache.ts`) fronts the list and
+  analytics reads, with `Cache-Control` / `stale-while-revalidate` headers.
+- **New endpoints** — `/api/health` + `/api/ready` (probes), `/api/stream`
+  (SSE renewals feed), `/api/rpc` (typed RPC; see `proto/subtrack.proto`),
+  `/api/export?encrypted=1` (AES-256-GCM export), `/api/analytics/summary`.
+- **Security headers** in `middleware.ts` (HSTS, X-Frame-Options, nosniff, …).
+- **Spend forecasting** (`lib/forecast.ts`) and a domain **event bus**
+  (`lib/events.ts`, `subscription.created`).
+- **DB optimisation** — composite/partial indexes + an RLS-safe analytics view
+  in `supabase/schema.sql`.
+- **Runs anywhere** — multi-stage `Dockerfile` (standalone output),
+  `docker-compose.yml` (app + Postgres + Redis), Kubernetes manifests
+  (`deploy/k8s/`), and a **serverless** async tier (`serverless/` — Lambda +
+  SQS + S3 + DynamoDB) for reminders and encrypted backups.
+- **CI/CD** — GitHub Actions typecheck + lint + build, and a Vercel deploy
+  workflow. Framework bumped to the patched Next `14.2.35`.
+
 ---
 
 ## Setup
@@ -106,10 +133,17 @@ app/
   api/
     stripe/
       checkout/route.ts   ← creates Stripe Checkout session
+      portal/route.ts     ← Stripe customer portal
       webhook/route.ts    ← updates is_pro on payment events
     subscriptions/
-      route.ts            ← GET (list) + POST (create)
-      [id]/route.ts       ← DELETE
+      route.ts            ← GET (list, cached) + POST (create, validated)
+      [id]/route.ts       ← PATCH (update) + DELETE
+    analytics/summary/route.ts ← cached spend roll-up
+    rpc/route.ts          ← typed RPC (summary, forecast)
+    stream/route.ts       ← Server-Sent Events (renewals)
+    export/route.ts       ← JSON / AES-256-GCM export
+    health/route.ts       ← liveness probe
+    ready/route.ts        ← readiness probe (DB check)
   auth/callback/route.ts  ← Supabase email confirmation handler
   page.tsx                ← landing + login
   layout.tsx
@@ -130,9 +164,22 @@ lib/
   supabase/server.ts      ← server + service-role clients
   stripe.ts
   utils.ts                ← types, formatters, auto-categorization
+  api.ts                  ← withApi(): request id, logging, errors, rate limit
+  logger.ts               ← structured JSON logging
+  rate-limit.ts           ← token-bucket limiter
+  cache.ts                ← TTL cache + cached() helper
+  validation.ts           ← zod request schemas
+  crypto.ts               ← AES-256-GCM encrypt/decrypt
+  forecast.ts             ← spend forecasting (TF path documented)
+  events.ts               ← domain event bus (Kafka/RabbitMQ/SQS pluggable)
 
-middleware.ts             ← refreshes auth + protects routes
-supabase/schema.sql       ← run this in Supabase SQL editor
+middleware.ts             ← auth refresh + route protection + security headers
+supabase/schema.sql       ← tables, RLS, indexes, analytics view
+proto/subtrack.proto      ← gRPC contract for the RPC surface
+deploy/k8s/               ← Kubernetes manifests
+serverless/               ← Lambda + SQS + S3 + DynamoDB async tier
+Dockerfile, docker-compose.yml
+.github/workflows/        ← CI (typecheck/lint/build) + Vercel deploy
 ```
 
 ---

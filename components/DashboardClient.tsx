@@ -4,6 +4,8 @@ import { useMemo } from 'react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { Calendar } from 'lucide-react';
 import { Subscription, toMonthly, fmt, CATEGORY_COLORS, daysBetween, daysSince } from '@/lib/utils';
+import AnimatedContent from '@/components/AnimatedContent';
+import LiveRenewals from '@/components/LiveRenewals';
 
 export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   const monthlyTotal = subs.reduce((a, s) => a + toMonthly(s), 0);
@@ -46,14 +48,22 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
-        <StatCard label="Monthly spend" value={fmt(monthlyTotal)} sub="across all subs" accent />
-        <StatCard label="Yearly projection" value={fmt(yearlyTotal)} sub={`${subs.length} subscriptions`} />
-        <StatCard label="Potential savings" value={fmt(wastedMonthly)} sub={`${unused.length} unused`} warn={unused.length > 0} />
-        <StatCard label="Duplicates found" value={String(duplicates.length)} sub="overlapping services" warn={duplicates.length > 0} />
+        <AnimatedContent distance={40} duration={0.6} delay={0}>
+          <StatCard label="Monthly spend" value={fmt(monthlyTotal)} sub="across all subs" accent />
+        </AnimatedContent>
+        <AnimatedContent distance={40} duration={0.6} delay={0.08}>
+          <StatCard label="Yearly projection" value={fmt(yearlyTotal)} sub={`${subs.length} subscriptions`} />
+        </AnimatedContent>
+        <AnimatedContent distance={40} duration={0.6} delay={0.16}>
+          <StatCard label="Potential savings" value={fmt(wastedMonthly)} sub={`${unused.length} unused`} warn={unused.length > 0} />
+        </AnimatedContent>
+        <AnimatedContent distance={40} duration={0.6} delay={0.24}>
+          <StatCard label="Duplicates found" value={String(duplicates.length)} sub="overlapping services" warn={duplicates.length > 0} />
+        </AnimatedContent>
       </div>
 
       <div className="grid lg:grid-cols-3 gap-5">
-        <div className="card p-6 lg:col-span-2">
+        <AnimatedContent distance={50} duration={0.7} delay={0.1} className="card p-6 lg:col-span-2">
           <div className="flex items-center justify-between mb-5">
             <div>
               <h3 className="font-semibold text-slate-900">Upcoming charges</h3>
@@ -88,9 +98,9 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
               );
             })}
           </div>
-        </div>
+        </AnimatedContent>
 
-        <div className="card p-6">
+        <AnimatedContent distance={50} duration={0.7} delay={0.18} className="card p-6">
           <h3 className="font-semibold text-slate-900 mb-1">By category</h3>
           <p className="text-xs text-slate-500 mb-4">Monthly breakdown</p>
           <ResponsiveContainer width="100%" height={220}>
@@ -106,8 +116,12 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
               />
             </PieChart>
           </ResponsiveContainer>
-        </div>
+        </AnimatedContent>
       </div>
+
+      <AnimatedContent distance={50} duration={0.7} delay={0.26}>
+        <LiveRenewals />
+      </AnimatedContent>
     </div>
   );
 }

@@ -1,0 +1,82 @@
+service: subtrack-async
+
+frameworkVersion: "3"
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: ${opt:region, "ap-southeast-2"}
+  stage: ${opt:stage, "dev"}
+  environment:
+    SUPABASE_URL: ${env:SUPABASE_URL}
+    SUPABASE_SERVICE_ROLE_KEY: ${env:SUPABASE_SERVICE_ROLE_KEY}
+    APP_ENCRYPTION_KEY: ${env:APP_ENCRYPTION_KEY}
+    REMINDER_QUEUE_URL: { Ref: ReminderQueue }
+    BACKUP_BUCKET: ${self:service}-backups-${self:provider.stage}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action: [sqs:SendMessage, sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+          Resource: { Fn::GetAtt: [ReminderQueue, Arn] }
+        - Effect: Allow
+          Action: [s3:PutObject]
+          Resource: { Fn::Sub: "arn:aws:s3:::${self:service}-backups-${self:provider.stage}/*" }
+        - Effect: Allow
+          Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+          Resource: { Fn::GetAtt: [RateLimitTable, Arn] }
+
+functions:
+  renewalReminder:
+    handler: src/renewal-reminder.handler
+    description: Find subscriptions due soon and enqueue reminders.
+    events:
+      - schedule: rate(1 day)
+
+  reminderWorker:
+    handler: src/reminder-worker.handler
+    description: Consume the reminder queue and send notifications.
+    events:
+      - sqs:
+          arn: { Fn::GetAtt: [ReminderQueue, Arn] }
+          batchSize: 10
+
+  dailyBackup:
+    handler: src/daily-backup.handler
+    description: Write an encrypted export of all vaults to S3.
+    events:
+      - schedule: cron(0 15 * * ? *) # 15:00 UTC nightly
+
+resources:
+  Resources:
+    ReminderQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:service}-reminders-${self:provider.stage}
+        VisibilityTimeout: 60
+        RedrivePolicy:
+          deadLetterTargetArn: { Fn::GetAtt: [ReminderDLQ, Arn] }
+          maxReceiveCount: 5
+    ReminderDLQ:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:service}-reminders-dlq-${self:provider.stage}
+    RateLimitTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: subtrack-ratelimit-${self:provider.stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - { AttributeName: pk, AttributeType: S }
+        KeySchema:
+          - { AttributeName: pk, KeyType: HASH }
+        TimeToLiveSpecification:
+          AttributeName: ttl
+          Enabled: true
+    BackupBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: ${self:service}-backups-${self:provider.stage}
+        BucketEncryption:
+          ServerSideEncryptionConfiguration:
+            - ServerSideEncryptionByDefault: { SSEAlgorithm: aws:kms }

@@ -8,6 +8,7 @@ import {
 import { Sparkles, Lock } from 'lucide-react';
 import { Subscription, toMonthly, fmt, CATEGORY_COLORS, daysSince } from '@/lib/utils';
 import Paywall from './Paywall';
+import ForecastCard from './ForecastCard';
 
 export default function AnalyticsClient({ subs, isPro }: { subs: Subscription[]; isPro: boolean }) {
   const [showPaywall, setShowPaywall] = useState(false);
@@ -59,6 +60,8 @@ export default function AnalyticsClient({ subs, isPro }: { subs: Subscription[];
           </LineChart>
         </ResponsiveContainer>
       </div>
+
+      <ForecastCard />
 
       <div className="card p-6">
         <h3 className="font-semibold text-slate-900 mb-1">Category breakdown</h3>

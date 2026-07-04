@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { CreditCard, Check, BarChart3, Bell, Sparkles } from 'lucide-react';
+import AnimatedContent from '@/components/AnimatedContent';
 
 export default function LandingClient() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
@@ -44,37 +45,44 @@ export default function LandingClient() {
           </div>
           <span className="display text-xl font-medium">SubTrack</span>
         </div>
+        <a href="/status" className="text-sm text-slate-500 hover:text-slate-900">
+          Status
+        </a>
       </nav>
 
       {/* Hero + auth */}
       <div className="max-w-6xl mx-auto px-6 md:px-10 pt-12 md:pt-20 pb-16 grid md:grid-cols-2 gap-12 items-center">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full mb-5">
-            <Sparkles size={12} /> Now with AI insights
-          </div>
-          <h1 className="display text-5xl md:text-6xl font-medium leading-[1.05] text-slate-900">
-            Take control of your subscriptions.
-          </h1>
-          <p className="text-lg text-slate-600 mt-5 leading-relaxed">
-            Track every recurring charge, spot duplicates, and cancel what you don&apos;t use. The average person wastes $200/month on forgotten subscriptions.
-          </p>
+          <AnimatedContent direction="horizontal" distance={70} reverse duration={0.9}>
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full mb-5">
+              <Sparkles size={12} /> Now with AI insights
+            </div>
+            <h1 className="display text-5xl md:text-6xl font-medium leading-[1.05] text-slate-900">
+              Take control of your subscriptions.
+            </h1>
+            <p className="text-lg text-slate-600 mt-5 leading-relaxed">
+              Track every recurring charge, spot duplicates, and cancel what you don&apos;t use. The average person wastes $200/month on forgotten subscriptions.
+            </p>
+          </AnimatedContent>
           <div className="mt-8 space-y-3">
             {[
               { icon: BarChart3, text: 'Spending analytics across all your subs' },
               { icon: Bell, text: 'Smart alerts before you get charged' },
               { icon: Sparkles, text: 'AI suggestions on what to cancel' },
-            ].map(({ icon: Icon, text }) => (
-              <div key={text} className="flex items-center gap-3 text-slate-700">
-                <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center">
-                  <Icon size={16} />
+            ].map(({ icon: Icon, text }, i) => (
+              <AnimatedContent key={text} distance={30} duration={0.6} delay={0.35 + i * 0.12}>
+                <div className="flex items-center gap-3 text-slate-700">
+                  <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center">
+                    <Icon size={16} />
+                  </div>
+                  <span className="text-sm">{text}</span>
                 </div>
-                <span className="text-sm">{text}</span>
-              </div>
+              </AnimatedContent>
             ))}
           </div>
         </div>
 
-        <div className="card p-8">
+        <AnimatedContent direction="horizontal" distance={70} duration={0.9} delay={0.15} className="card p-8">
           <h2 className="display text-2xl font-medium mb-1">
             {mode === 'signin' ? 'Welcome back' : 'Create your account'}
           </h2>
@@ -124,7 +132,7 @@ export default function LandingClient() {
           >
             {mode === 'signin' ? "Don't have an account? Sign up" : 'Already have an account? Sign in'}
           </button>
-        </div>
+        </AnimatedContent>
       </div>
     </div>
   );
