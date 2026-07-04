@@ -3,6 +3,18 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] — 2026-07-04
+
+### Added
+- **Spend-forecast chart on the Analytics page**
+  (`components/ForecastCard.tsx`) — the OLS forecasting engine
+  (`lib/forecast.ts`) is finally rendered in the product: a 6-month projected
+  spend line fetched through the **typed RPC endpoint**
+  (`POST /api/rpc`, method `subscriptions.forecast` — the JSON twin of
+  `proto/subtrack.proto`), with loading/empty/error states and a
+  "via /api/rpc" badge. Replaces guesswork next to the trend chart with the
+  real model's output.
+
 ## [1.3.0] — 2026-07-04
 
 ### Added
