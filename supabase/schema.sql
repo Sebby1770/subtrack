@@ -73,9 +73,22 @@ group by user_id, category;
 --     databases; the user_id-scoped RLS and indexes above keep every query
 --     shard-local. See ARCHITECTURE.md.
 
+-- ============ stripe_events (webhook idempotency) ============
+-- Records every Stripe event id we have processed so at-least-once webhook
+-- redelivery cannot double-apply a billing change. Only the service role (used
+-- by the webhook route) ever touches this table.
+create table if not exists public.stripe_events (
+  id text primary key,            -- Stripe event id (evt_...)
+  type text not null,
+  processed_at timestamptz default now()
+);
+
 -- ============ Row Level Security ============
 alter table public.profiles enable row level security;
 alter table public.subscriptions enable row level security;
+-- RLS on with no policies = deny all to anon/authenticated; the service-role
+-- webhook client bypasses RLS, so only the server can read/write event ids.
+alter table public.stripe_events enable row level security;
 
 -- profiles: users can read/update their own row only
 drop policy if exists "Users can view own profile" on public.profiles;

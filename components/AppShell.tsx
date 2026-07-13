@@ -15,6 +15,7 @@ const NAV = [
   { href: '/subscriptions', label: 'Subscriptions', icon: List },
   { href: '/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/alerts', label: 'Alerts', icon: Bell },
+  { href: '/account', label: 'Account', icon: Settings },
 ];
 
 export default function AppShell({
@@ -40,6 +41,13 @@ export default function AppShell({
     }
   }, [router]);
 
+  // Let any child (e.g. the dashboard empty state) open the Add modal.
+  useEffect(() => {
+    const open = () => setShowAdd(true);
+    window.addEventListener('subtrack:open-add', open);
+    return () => window.removeEventListener('subtrack:open-add', open);
+  }, []);
+
   const signOut = async () => {
     await supabase.auth.signOut();
     window.location.href = '/';
@@ -61,6 +69,7 @@ export default function AppShell({
     Subscriptions: 'All your tracked subs',
     Analytics: 'Spending insights and trends',
     Alerts: 'Smart recommendations',
+    Account: 'Your data and account settings',
   };
 
   return (

@@ -30,6 +30,24 @@ export async function POST(req: NextRequest) {
 
   const supabase = createServiceClient();
 
+  // Idempotency: Stripe delivers at-least-once and retries on any non-2xx, so
+  // the same event id can arrive multiple times. Record it first; if the insert
+  // conflicts on the primary key, we've already handled it — acknowledge and
+  // skip so a replay can never double-apply a billing change.
+  const { error: dedupeError } = await supabase
+    .from('stripe_events')
+    .insert({ id: event.id, type: event.type });
+
+  if (dedupeError) {
+    // 23505 = unique_violation → duplicate delivery. Any other error means we
+    // couldn't record the event, so return 500 to have Stripe retry later.
+    if ((dedupeError as { code?: string }).code === '23505') {
+      return NextResponse.json({ received: true, duplicate: true });
+    }
+    console.error('Failed to record Stripe event for idempotency:', dedupeError);
+    return NextResponse.json({ error: 'Could not record event' }, { status: 500 });
+  }
+
   try {
     switch (event.type) {
       case 'checkout.session.completed': {
@@ -81,6 +99,10 @@ export async function POST(req: NextRequest) {
       }
     }
   } catch (err: any) {
+    // Roll back the idempotency record so Stripe's retry is reprocessed rather
+    // than skipped as a duplicate — otherwise a transient failure here would
+    // permanently drop the event and, e.g., leave a paying user without Pro.
+    await supabase.from('stripe_events').delete().eq('id', event.id);
     // Return 500 so Stripe retries delivery. If we returned 200, the
     // event would be lost and the user's Pro status would be stuck.
     console.error(`Webhook handler failed for ${event.type}:`, err);

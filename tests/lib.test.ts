@@ -2,7 +2,12 @@
 // route depends on — the code that fails silently if it rots.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { rateLimit, clientKey } from '../lib/rate-limit';
+import {
+  rateLimit,
+  rateLimitAsync,
+  distributedRateLimitEnabled,
+  clientKey,
+} from '../lib/rate-limit';
 import { cacheGet, cacheSet, cacheInvalidate, cached } from '../lib/cache';
 import {
   createSubscriptionSchema,
@@ -57,6 +62,24 @@ describe('rateLimit', () => {
     rateLimit(a, { limit: 1, refillPerSec: 0.01 });
     expect(rateLimit(a, { limit: 1, refillPerSec: 0.01 }).allowed).toBe(false);
     expect(rateLimit(b, { limit: 1, refillPerSec: 0.01 }).allowed).toBe(true);
+  });
+});
+
+describe('rateLimitAsync (no Redis configured)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-03T00:00:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('falls back to the in-memory limiter when Upstash env is unset', async () => {
+    // No UPSTASH_* vars in the test env, so the distributed path is disabled.
+    expect(distributedRateLimitEnabled).toBe(false);
+    const key = `t-async-${Math.random()}`;
+    const first = await rateLimitAsync(key, { limit: 1, refillPerSec: 0.01 });
+    expect(first.allowed).toBe(true);
+    const second = await rateLimitAsync(key, { limit: 1, refillPerSec: 0.01 });
+    expect(second.allowed).toBe(false);
   });
 });
 

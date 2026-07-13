@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
-import { Calendar } from 'lucide-react';
+import { Calendar, Plus, BarChart3, Bell, Sparkles } from 'lucide-react';
 import { Subscription, toMonthly, fmt, CATEGORY_COLORS, daysBetween, daysSince } from '@/lib/utils';
 import AnimatedContent from '@/components/AnimatedContent';
 import LiveRenewals from '@/components/LiveRenewals';
@@ -36,11 +36,36 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   }, [subs]);
 
   if (subs.length === 0) {
+    const openAdd = () => window.dispatchEvent(new Event('subtrack:open-add'));
     return (
-      <div className="card p-12 text-center">
-        <h3 className="display text-2xl font-medium mb-2">Welcome to SubTrack</h3>
-        <p className="text-slate-500 mb-6">Add your first subscription to get started.</p>
-        <p className="text-xs text-slate-400">Click &ldquo;Add subscription&rdquo; in the top-right corner.</p>
+      <div className="max-w-2xl mx-auto">
+        <div className="card p-10 md:p-12 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-slate-900 flex items-center justify-center mx-auto mb-5">
+            <Plus size={24} className="text-white" />
+          </div>
+          <h3 className="display text-2xl md:text-3xl font-medium mb-2">Add your first subscription</h3>
+          <p className="text-slate-500 mb-7 max-w-md mx-auto">
+            Start with the ones you know — Netflix, Spotify, your gym. SubTrack does the rest:
+            totals, categories, and reminders build themselves.
+          </p>
+          <button onClick={openAdd} className="btn-primary mx-auto">
+            <Plus size={16} /> Add a subscription
+          </button>
+
+          <div className="grid sm:grid-cols-3 gap-4 mt-10 text-left">
+            {[
+              { icon: BarChart3, title: 'See your total', text: 'Your real monthly and yearly spend, at a glance.' },
+              { icon: Bell, title: 'Get reminded', text: 'A heads-up before each renewal charges.' },
+              { icon: Sparkles, title: 'Spend less', text: 'Spot duplicates and unused subs to cancel.' },
+            ].map(({ icon: Icon, title, text }) => (
+              <div key={title} className="rounded-xl bg-slate-50 p-4">
+                <Icon size={16} className="text-slate-500 mb-2" />
+                <div className="text-sm font-medium text-slate-900">{title}</div>
+                <div className="text-xs text-slate-500 mt-0.5 leading-snug">{text}</div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }

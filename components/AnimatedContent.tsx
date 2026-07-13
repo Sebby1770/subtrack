@@ -30,6 +30,8 @@ interface AnimatedContentProps {
   delay?: number;
   onComplete?: () => void;
   className?: string;
+  /** Optional id on the wrapper element (e.g. for in-page anchor links). */
+  id?: string;
 }
 
 export default function AnimatedContent({
@@ -46,6 +48,7 @@ export default function AnimatedContent({
   delay = 0,
   onComplete,
   className,
+  id,
 }: AnimatedContentProps) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -141,7 +144,7 @@ export default function AnimatedContent({
   ]);
 
   return (
-    <div ref={ref} className={className}>
+    <div ref={ref} className={className} id={id}>
       {children}
     </div>
   );

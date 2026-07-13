@@ -2,7 +2,7 @@
 // logging, consistent error handling, and optional per-caller rate limiting.
 import { NextRequest, NextResponse } from 'next/server';
 import { logger, newRequestId } from './logger';
-import { clientKey, rateLimit, type RateLimitOptions } from './rate-limit';
+import { clientKey, rateLimitAsync, type RateLimitOptions } from './rate-limit';
 import { recordError, recordRateLimited, recordRequest } from './metrics';
 
 export interface ApiContext {
@@ -23,7 +23,7 @@ export function withApi(handler: Handler, opts: WithApiOptions = {}) {
     recordRequest(`${req.method} ${path}`);
 
     if (opts.rateLimit) {
-      const rl = rateLimit(`${req.method}:${path}:${clientKey(req)}`, opts.rateLimit);
+      const rl = await rateLimitAsync(`${req.method}:${path}:${clientKey(req)}`, opts.rateLimit);
       if (!rl.allowed) {
         recordRateLimited();
         logger.warn('rate_limited', { requestId, path, method: req.method });
