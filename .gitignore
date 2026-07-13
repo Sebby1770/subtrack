@@ -9,3 +9,6 @@ next-env.d.ts
 
 # TS incremental build cache
 *.tsbuildinfo
+
+# Supabase CLI local temp
+supabase/.temp/

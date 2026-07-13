@@ -198,6 +198,35 @@ When a user cancels (via Stripe's customer portal — you can add a link to it l
 
 ---
 
+## Security & legal
+
+Hardening added for a paid launch — "don't get hacked, don't get sued":
+
+- **Row-Level Security everywhere.** Every table has RLS with per-user policies
+  (`auth.uid() = user_id`, including `INSERT … WITH CHECK`), so one account can
+  never read or write another's rows; the analytics view uses `security_invoker`.
+- **Service-role key is server-only.** It lives in `SUPABASE_SERVICE_ROLE_KEY`,
+  is used only in server routes (webhook, account deletion), and is never sent to
+  the browser. Nothing sensitive is committed — `.env.local` is gitignored.
+- **Billing is tamper-proof and replay-safe.** `is_pro` is set **only** from
+  Stripe webhook events whose signature we verify — never from client input, and
+  the price is chosen server-side. Every event id is recorded in `stripe_events`
+  and rolled back on handler failure, so Stripe's at-least-once redelivery can
+  neither double-apply a change nor drop a paid upgrade.
+- **Content-Security-Policy + HSTS + frame/nosniff/permissions headers** on every
+  response (`middleware.ts`), plus auth-gated protected routes.
+- **Validated input + rate limiting.** Mutations are validated with zod; every
+  API route is rate-limited — distributed via Upstash Redis when
+  `UPSTASH_REDIS_REST_URL`/`_TOKEN` are set (shared across replicas), in-memory
+  otherwise.
+- **GDPR built in.** The **Account** page lets users export all of their data and
+  permanently delete their account and its data (`app/api/account`).
+- **Legal pages** ship at `/terms`, `/privacy`, and `/refunds`, linked in the
+  footer. They are practical starting points — have a lawyer review them before
+  public paid launch.
+
+---
+
 ## Going further
 
 **Things to add when you're ready:**

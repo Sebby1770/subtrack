@@ -15,6 +15,7 @@ const NAV = [
   { href: '/subscriptions', label: 'Subscriptions', icon: List },
   { href: '/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/alerts', label: 'Alerts', icon: Bell },
+  { href: '/account', label: 'Account', icon: Settings },
 ];
 
 export default function AppShell({
@@ -61,6 +62,7 @@ export default function AppShell({
     Subscriptions: 'All your tracked subs',
     Analytics: 'Spending insights and trends',
     Alerts: 'Smart recommendations',
+    Account: 'Your data and account settings',
   };
 
   return (
