@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, Sparkles, Check } from 'lucide-react';
 
 const FEATURES = [
@@ -14,17 +14,30 @@ const FEATURES = [
 
 export default function Paywall({ onClose }: { onClose: () => void }) {
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const subscribe = async () => {
     setLoading(true);
-    const res = await fetch('/api/stripe/checkout', { method: 'POST' });
-    const { url, error } = await res.json();
-    if (error) {
-      alert(error);
+    setError('');
+    try {
+      const res = await fetch('/api/stripe/checkout', { method: 'POST' });
+      const { url, error } = await res.json();
+      if (error || !url) {
+        setError(error ?? 'Could not start checkout. Please try again.');
+        setLoading(false);
+        return;
+      }
+      window.location.href = url;
+    } catch {
+      setError('Network error. Please try again.');
       setLoading(false);
-      return;
     }
-    window.location.href = url;
   };
 
   return (
@@ -43,6 +56,10 @@ export default function Paywall({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="p-7">
+          <div className="flex items-start gap-2.5 text-sm text-slate-600 bg-amber-50 border border-amber-100 rounded-lg p-3 mb-5">
+            <Sparkles size={15} className="text-amber-500 mt-0.5 shrink-0" />
+            <span>Pays for itself — cancel one forgotten subscription and you&apos;re already ahead.</span>
+          </div>
           <ul className="space-y-3 mb-6">
             {FEATURES.map((f) => (
               <li key={f} className="flex items-center gap-2.5 text-sm text-slate-700">
@@ -53,6 +70,9 @@ export default function Paywall({ onClose }: { onClose: () => void }) {
               </li>
             ))}
           </ul>
+          {error && (
+            <div className="text-xs p-2.5 rounded-lg bg-red-50 text-red-700 border border-red-100 mb-3">{error}</div>
+          )}
           <button onClick={subscribe} disabled={loading} className="w-full btn-primary justify-center py-3">
             {loading ? 'Loading...' : 'Subscribe — $5/month'}
           </button>

@@ -8,6 +8,11 @@
   --bg: #fafaf9;
 }
 
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem; /* offset for the sticky nav on anchor jumps */
+}
+
 html, body {
   background: var(--bg);
   color: #0f172a;

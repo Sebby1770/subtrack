@@ -41,6 +41,13 @@ export default function AppShell({
     }
   }, [router]);
 
+  // Let any child (e.g. the dashboard empty state) open the Add modal.
+  useEffect(() => {
+    const open = () => setShowAdd(true);
+    window.addEventListener('subtrack:open-add', open);
+    return () => window.removeEventListener('subtrack:open-add', open);
+  }, []);
+
   const signOut = async () => {
     await supabase.auth.signOut();
     window.location.href = '/';
