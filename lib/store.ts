@@ -10,6 +10,7 @@ import {
   saveDemoSubs,
   type DemoProfile,
 } from './demo';
+import { applyRollForwardAll } from './cashflow';
 import {
   Cycle,
   SubStatus,
@@ -46,12 +47,12 @@ export type SubInput = {
 };
 
 export async function listSubscriptions(isDemo: boolean, initial?: Subscription[]): Promise<Subscription[]> {
-  if (isDemo) return loadDemoSubs();
-  if (initial) return initial;
+  if (isDemo) return applyRollForwardAll(loadDemoSubs());
+  if (initial) return applyRollForwardAll(initial);
   const res = await fetch('/api/subscriptions');
   if (!res.ok) return [];
   const data = await res.json();
-  return Array.isArray(data) ? data.map((s: Subscription) => normalizeSubscription(s)) : [];
+  return Array.isArray(data) ? applyRollForwardAll(data.map((s: Subscription) => normalizeSubscription(s))) : [];
 }
 
 export async function createSubscription(input: SubInput, isDemo: boolean): Promise<Subscription> {
@@ -161,19 +162,19 @@ export async function saveProfile(patch: Partial<DemoProfile>, isDemo: boolean):
 }
 
 export function useLiveSubs(initial: Subscription[], isDemo: boolean) {
-  const [subs, setSubs] = useState(initial);
+  const [subs, setSubs] = useState(() => applyRollForwardAll(initial));
 
   useEffect(() => {
-    if (isDemo) setSubs(loadDemoSubs());
+    if (isDemo) setSubs(applyRollForwardAll(loadDemoSubs()));
   }, [isDemo]);
 
   useEffect(() => {
-    if (!isDemo) setSubs(initial);
+    if (!isDemo) setSubs(applyRollForwardAll(initial));
   }, [isDemo, initial]);
 
   useEffect(() => {
     const onChange = () => {
-      if (isDemo) setSubs(loadDemoSubs());
+      if (isDemo) setSubs(applyRollForwardAll(loadDemoSubs()));
     };
     window.addEventListener(DATA_EVENT, onChange);
     return () => window.removeEventListener(DATA_EVENT, onChange);

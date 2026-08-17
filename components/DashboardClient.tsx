@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { Calendar } from 'lucide-react';
+import { chargesInWindow, sumWindow } from '@/lib/cashflow';
 import {
   Subscription,
   toMonthly,
@@ -11,6 +12,7 @@ import {
   daysBetween,
   daysSince,
   isActive,
+  parseISODate,
 } from '@/lib/utils';
 import { useLiveSubs } from '@/lib/store';
 import { useTheme } from './ThemeProvider';
@@ -46,17 +48,12 @@ export default function DashboardClient({
   const unused = active.filter((s) => s.last_used_date && daysSince(s.last_used_date) > 30);
   const wastedMonthly = unused.reduce((a, s) => a + toMonthly(s), 0);
 
-  const next7 = active.filter((s) => {
-    if (!s.next_charge_date) return false;
-    const d = daysBetween(s.next_charge_date);
-    return d >= 0 && d <= 7;
-  });
-  const next7Total = next7.reduce((a, s) => a + s.price, 0);
-
-  const upcoming = [...active]
-    .filter((s) => s.next_charge_date)
-    .sort((a, b) => daysBetween(a.next_charge_date) - daysBetween(b.next_charge_date))
-    .slice(0, 5);
+  const today = new Date();
+  const next7Events = chargesInWindow(subs, 7, today);
+  const next7Total = sumWindow(subs, 7, today);
+  const upcomingEvents = chargesInWindow(subs, 30, today);
+  const next30Total = sumWindow(subs, 30, today);
+  const upcoming = upcomingEvents.slice(0, 6);
 
   const pieData = useMemo(() => {
     const map: Record<string, number> = {};
@@ -98,7 +95,7 @@ export default function DashboardClient({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 xl:grid-cols-5 gap-5">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-5">
         <StatCard
           label={annual ? 'Annual spend' : 'Monthly spend'}
           value={fmt(headline, currency)}
@@ -109,7 +106,12 @@ export default function DashboardClient({
         <StatCard
           label="Next 7 days cash out"
           value={fmt(next7Total, currency)}
-          sub={`${next7.length} charge${next7.length !== 1 ? 's' : ''}`}
+          sub={`${next7Events.length} charge${next7Events.length !== 1 ? 's' : ''}`}
+        />
+        <StatCard
+          label="Next 30 days cash out"
+          value={fmt(next30Total, currency)}
+          sub={`${upcoming.length} upcoming event${upcoming.length !== 1 ? 's' : ''}`}
         />
         <StatCard
           label="Potential savings"
@@ -152,17 +154,20 @@ export default function DashboardClient({
         <div className="card p-6 lg:col-span-2">
           <div className="flex items-center justify-between mb-5">
             <div>
-              <h3 className="font-semibold text-slate-900 dark:text-slate-100">Upcoming charges</h3>
-              <p className="text-xs text-slate-500 mt-0.5">Next 30 days</p>
+              <h3 className="font-semibold text-slate-900 dark:text-slate-100">Next 30 days cash out</h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {fmt(next30Total, currency)} across the next six charge events
+              </p>
             </div>
             <Calendar size={18} className="text-slate-400" />
           </div>
           <div className="space-y-1">
             {upcoming.length === 0 && <p className="text-sm text-slate-500 py-4">No upcoming charges scheduled.</p>}
-            {upcoming.map((s) => {
-              const days = daysBetween(s.next_charge_date);
+            {upcoming.map(({ date, sub: s }) => {
+              const days = daysBetween(date);
+              const label = parseISODate(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
               return (
-                <div key={s.id} className="flex items-center justify-between py-3 border-b border-slate-100 dark:border-slate-800 last:border-0">
+                <div key={`${s.id}-${date}`} className="flex items-center justify-between py-3 border-b border-slate-100 dark:border-slate-800 last:border-0">
                   <div className="flex items-center gap-3">
                     <div
                       className="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-semibold text-white"
@@ -173,7 +178,7 @@ export default function DashboardClient({
                     <div>
                       <div className="font-medium text-sm text-slate-900 dark:text-slate-100">{s.name}</div>
                       <div className="text-xs text-slate-500">
-                        in {days} day{days !== 1 ? 's' : ''} · {s.category}
+                        {label} · in {days} day{days !== 1 ? 's' : ''}
                       </div>
                     </div>
                   </div>

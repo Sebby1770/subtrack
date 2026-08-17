@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { buildIcs, downloadIcs } from '@/lib/ics';
 import { Subscription, chargeDatesInMonth, fmt, isActive, toISODate } from '@/lib/utils';
 import { useLiveSubs } from '@/lib/store';
 
@@ -55,9 +56,18 @@ export default function CalendarClient({
   const selectedCharges = selected ? byDay[selected] || [] : [];
   const title = cursor.toLocaleString('en-US', { month: 'long', year: 'numeric' });
 
+  const exportIcs = () => {
+    downloadIcs('subtrack-charges.ics', buildIcs(subs));
+  };
+
   return (
     <div className="grid lg:grid-cols-3 gap-5">
       <div className="card p-5 lg:col-span-2">
+        <div className="flex items-center justify-end mb-3">
+          <button type="button" onClick={exportIcs} className="btn-secondary !py-2">
+            <Download size={14} /> Export .ics
+          </button>
+        </div>
         <div className="flex items-center justify-between mb-5">
           <button
             className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"

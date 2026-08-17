@@ -1,3 +1,4 @@
+import { applyRollForward } from './cashflow';
 import {
   Subscription,
   autoCategorize,
@@ -44,6 +45,18 @@ export function getSeedSubscriptions(from = new Date()): Subscription[] {
       last_used_date: isoOffset(-2, from),
       created_at: isoOffset(-210, from),
       notes: 'Family plan — consider ads tier',
+      url: 'https://www.netflix.com/cancelplan',
+    },
+    {
+      id: 'demo-netflix-extra',
+      name: 'Netflix',
+      price: 6.99,
+      cycle: 'monthly',
+      category: 'Entertainment',
+      next_charge_date: isoOffset(-25, from),
+      last_used_date: isoOffset(-8, from),
+      created_at: isoOffset(-80, from),
+      notes: 'Old ads-tier account',
       url: 'https://www.netflix.com/cancelplan',
     },
     {
@@ -159,30 +172,41 @@ export function clearDemoCookie() {
   document.cookie = `${DEMO_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
 }
 
+function normalizeDemoSub(s: Subscription): Subscription {
+  return normalizeSubscription({
+    ...s,
+    id: s.id,
+    name: s.name,
+    price: Number(s.price),
+    cycle: s.cycle,
+  });
+}
+
+function rollDemoSubs(subs: Subscription[], persist: boolean): Subscription[] {
+  const today = new Date();
+  const rolled = subs.map((s) => applyRollForward(s, today));
+  if (!persist || typeof window === 'undefined') return rolled;
+  const changed = rolled.some((s, i) => s.next_charge_date !== subs[i]?.next_charge_date);
+  if (changed) localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(rolled));
+  return rolled;
+}
+
 export function loadDemoSubs(): Subscription[] {
-  if (typeof window === 'undefined') return getSeedSubscriptions();
+  if (typeof window === 'undefined') return rollDemoSubs(getSeedSubscriptions(), false);
   try {
     const raw = localStorage.getItem(DEMO_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Subscription[];
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map((s) =>
-          normalizeSubscription({
-            ...s,
-            id: s.id,
-            name: s.name,
-            price: Number(s.price),
-            cycle: s.cycle,
-          })
-        );
+        return rollDemoSubs(parsed.map(normalizeDemoSub), true);
       }
     }
   } catch {
     // fall through to seed
   }
-  const seed = getSeedSubscriptions();
-  localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(seed));
-  return seed;
+  const rolled = rollDemoSubs(getSeedSubscriptions(), false);
+  localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(rolled));
+  return rolled;
 }
 
 export function saveDemoSubs(subs: Subscription[]) {
@@ -222,7 +246,7 @@ export function exitDemo() {
 export function enterDemo() {
   writeDemoCookie();
   if (typeof window !== 'undefined' && !localStorage.getItem(DEMO_STORAGE_KEY)) {
-    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(getSeedSubscriptions()));
+    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(rollDemoSubs(getSeedSubscriptions(), false)));
   }
   window.location.href = '/dashboard';
 }

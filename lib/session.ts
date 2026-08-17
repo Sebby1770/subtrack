@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { applyRollForwardAll } from './cashflow';
 import { DEMO_COOKIE, DEMO_EMAIL, DEMO_PROFILE, DEMO_USER_ID, getSeedSubscriptions } from './demo';
 import { hasSupabaseEnv } from './supabase/env';
 import { createClient } from './supabase/server';
@@ -40,7 +41,7 @@ export async function getAppSession(): Promise<AppSession> {
         monthly_budget: DEMO_PROFILE.monthly_budget,
         currency: DEMO_PROFILE.currency,
       },
-      subs: getSeedSubscriptions(),
+      subs: applyRollForwardAll(getSeedSubscriptions()),
     };
   }
 
@@ -72,6 +73,6 @@ export async function getAppSession(): Promise<AppSession> {
       monthly_budget: profile?.monthly_budget ?? null,
       currency: profile?.currency ?? 'USD',
     },
-    subs: (subs ?? []).map((s: Subscription) => normalizeSubscription(s)),
+    subs: applyRollForwardAll((subs ?? []).map((s: Subscription) => normalizeSubscription(s))),
   };
 }

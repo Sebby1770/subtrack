@@ -2,6 +2,8 @@
 
 A SaaS for tracking and managing subscriptions. Built with Next.js 14 (App Router), Supabase (auth + DB), Stripe (payments), Tailwind CSS, and Recharts.
 
+**v2.1** adds a cashflow engine (rolled upcoming charges, 30-day cash out), alert actions, a what-if cancel planner, `.ics` export, and command-palette search for subscriptions.
+
 **v2.0** adds a full demo mode (no backend required), calendar, settings, CSV, dark mode, and a command palette.
 
 **Live features:**
@@ -9,12 +11,13 @@ A SaaS for tracking and managing subscriptions. Built with Next.js 14 (App Route
 - Email/password auth via Supabase, plus a Google OAuth button
 - Per-user subscription tracking with row-level security
 - Status (`active` / `paused` / `cancelled`), notes, manage URL, and currency
-- Dashboard with monthly/annual toggle, budget progress, next-7-days cash out
-- Calendar of upcoming charges using rolled `next_charge_date`
+- Dashboard with monthly/annual toggle, budget progress, next-7 and next-30-day cash out
+- Calendar of upcoming charges using rolled `next_charge_date`, plus `.ics` export
 - Spending analytics plus a deterministic 12-month projection
-- Structured alerts: unused (>30d), renewing soon (≤7d), duplicate categories, over-budget
+- Structured alerts: unused (>30d), renewing soon (≤7d), duplicate categories, same-service, annualize heuristic, over-budget
+- Alert actions (mark used, pause, open manage page) and an **If I cancel…** what-if planner
 - CSV import/export, search, filters, and sort
-- Command palette (⌘K / Ctrl+K)
+- Command palette (⌘K / Ctrl+K) with subscription jump and ICS export
 - Light / dark / system theme
 - $5/mo Pro tier via Stripe Checkout and customer portal
 - Mobile responsive
@@ -159,6 +162,8 @@ lib/
   supabase/env.ts
   stripe.ts
   utils.ts                ← types, formatters, auto-categorization, dates
+  cashflow.ts             ← roll-forward, windows, annualize
+  ics.ts                  ← VCALENDAR export
   alerts.ts               ← buildAlerts()
   csv.ts                  ← parse / serialize
   demo.ts                 ← cookie + seed data
@@ -195,7 +200,7 @@ npm run test:watch
 npm run lint
 ```
 
-Coverage includes `toMonthly`, `autoCategorize`, date helpers, `advanceChargeDate`, `fmt`, `buildAlerts`, CSV parse/serialize, and demo seed integrity (unused + upcoming + duplicate categories).
+Coverage includes `toMonthly`, `autoCategorize`, date helpers, `advanceChargeDate`, `fmt`, `buildAlerts` (including same-service and annualize), cashflow roll-forward, ICS export, CSV parse/serialize, and demo seed integrity (unused + upcoming + duplicate categories).
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on Node 20: `npm ci`, `npm test`, `npm run lint`.
 

@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-08-17
+
+### Added
+- Cashflow engine (`rollForward`, `chargesInWindow`, `sumWindow`, `annualize`) so past `next_charge_date` values roll to the next future charge
+- Dashboard **Next 30 days cash out** card with the next six actual charge events
+- Alert actions: mark unused as used / pause, and open the manage URL (or edit) for renewals
+- `same-service` alerts (two Netflix accounts) and heuristic `annualize` alerts for expensive weekly/monthly plans
+- **If I cancel…** what-if planner on Alerts with live yearly savings and **Pause selected**
+- `.ics` export of upcoming charges from Calendar and the command palette
+- Command palette subscription search, arrow-key navigation, and ICS export command
+
+### Changed
+- Demo and live subscription lists apply roll-forward before display; demo persists rolled dates to localStorage once
+
 ## [2.0.0] - 2026-08-17
 
 ### Added

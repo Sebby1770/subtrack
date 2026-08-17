@@ -61,6 +61,31 @@ describe('buildAlerts', () => {
     expect(over?.amount).toBeCloseTo(30);
   });
 
+  it('flags same-service rows that share a nameKey', () => {
+    const alerts = buildAlerts([
+      sub({ id: 'a', name: 'Netflix', price: 15, category: 'Entertainment' }),
+      sub({ id: 'b', name: 'Netflix!', price: 7, category: 'Entertainment' }),
+    ]);
+    const same = alerts.find((a) => a.kind === 'same-service');
+    expect(same).toBeTruthy();
+    expect(same?.subscriptionIds).toEqual(['a', 'b']);
+    expect(alerts.some((a) => a.kind === 'duplicate')).toBe(true);
+  });
+
+  it('flags weekly/monthly rows whose yearly run-rate is over $200', () => {
+    const alerts = buildAlerts([
+      sub({ id: 'hi', name: 'ChatGPT Plus', price: 20, cycle: 'monthly', category: 'AI' }),
+      sub({ id: 'lo', name: 'iCloud+', price: 3, cycle: 'monthly', category: 'Storage' }),
+      sub({ id: 'yr', name: 'Domain', price: 300, cycle: 'yearly', category: 'Other' }),
+      sub({ id: 'paused', name: 'Adobe', price: 60, cycle: 'monthly', category: 'Productivity', status: 'paused' }),
+    ]);
+    const flagged = alerts.filter((a) => a.kind === 'annualize');
+    expect(flagged).toHaveLength(1);
+    expect(flagged[0].subscriptionIds).toEqual(['hi']);
+    expect(flagged[0].message).toMatch(/yearly plan at 10\/12/i);
+    expect(flagged[0].amount).toBeCloseTo(40);
+  });
+
   it('ignores paused and cancelled rows for spend alerts', () => {
     const alerts = buildAlerts(
       [
