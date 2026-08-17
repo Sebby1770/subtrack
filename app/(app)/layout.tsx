@@ -1,20 +1,20 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
 import AppShell from '@/components/AppShell';
+import { getAppSession } from '@/lib/session';
+
+export const dynamic = 'force-dynamic';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect('/');
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('is_pro, email')
-    .eq('id', user.id)
-    .single();
+  const session = await getAppSession();
+  if (!session.isDemo && !session.userId) redirect('/');
 
   return (
-    <AppShell isPro={profile?.is_pro ?? false} email={profile?.email ?? user.email!}>
+    <AppShell
+      isPro={session.profile.is_pro}
+      email={session.profile.email}
+      isDemo={session.isDemo}
+      profile={session.profile}
+    >
       {children}
     </AppShell>
   );

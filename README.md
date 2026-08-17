@@ -1,31 +1,52 @@
 # SubTrack
 
-A production-ready SaaS for tracking and managing subscriptions. Built with Next.js 14 (App Router), Supabase (auth + DB), Stripe (payments), Tailwind CSS, and Recharts.
+A SaaS for tracking and managing subscriptions. Built with Next.js 14 (App Router), Supabase (auth + DB), Stripe (payments), Tailwind CSS, and Recharts.
+
+**v2.1** adds a cashflow engine (rolled upcoming charges, 30-day cash out), alert actions, a what-if cancel planner, `.ics` export, and command-palette search for subscriptions.
+
+**v2.0** adds a full demo mode (no backend required), calendar, settings, CSV, dark mode, and a command palette.
 
 **Live features:**
-- Email/password auth via Supabase
+- **Try the live demo** — no Supabase or Stripe needed. Seed data lives in `localStorage` behind a `subtrack_demo=1` cookie
+- Email/password auth via Supabase, plus a Google OAuth button
 - Per-user subscription tracking with row-level security
-- Dashboard with monthly totals, upcoming charges, category breakdown
-- Spending analytics (trend chart, category bars)
-- Smart alerts (duplicates, unused, upcoming renewals)
-- Auto-categorization of new subscriptions
-- $5/mo Pro tier via Stripe Checkout, gated AI features
+- Status (`active` / `paused` / `cancelled`), notes, manage URL, and currency
+- Dashboard with monthly/annual toggle, budget progress, next-7 and next-30-day cash out
+- Calendar of upcoming charges using rolled `next_charge_date`, plus `.ics` export
+- Spending analytics plus a deterministic 12-month projection
+- Structured alerts: unused (>30d), renewing soon (≤7d), duplicate categories, same-service, annualize heuristic, over-budget
+- Alert actions (mark used, pause, open manage page) and an **If I cancel…** what-if planner
+- CSV import/export, search, filters, and sort
+- Command palette (⌘K / Ctrl+K) with subscription jump and ICS export
+- Light / dark / system theme
+- $5/mo Pro tier via Stripe Checkout and customer portal
 - Mobile responsive
 
 ---
 
 ## Setup
 
-You'll need accounts on **Supabase**, **Stripe**, and **Vercel** (all free to start). Total setup time: 30–60 minutes.
+You'll need accounts on **Supabase**, **Stripe**, and **Vercel** (all free to start) for a full production deploy. The **live demo works with zero env vars**.
 
 ### 1. Install
 
 ```bash
 npm install
-cp .env.local.example .env.local
+cp .env.local.example .env.local   # optional if you only want the demo
 ```
 
-### 2. Supabase
+```bash
+npm run dev
+```
+
+Open http://localhost:3000 and click **Try the live demo**.
+
+```bash
+npm test
+npm run lint
+```
+
+### 2. Supabase (real accounts)
 
 1. Create a project at https://supabase.com/dashboard
 2. Once it's ready, go to **Settings → API** and copy:
@@ -33,7 +54,8 @@ cp .env.local.example .env.local
    - `anon public` key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `service_role` key → `SUPABASE_SERVICE_ROLE_KEY` (keep this secret — server-only)
 3. Open the **SQL Editor**, paste the contents of `supabase/schema.sql`, and run it. This creates the `profiles` and `subscriptions` tables, RLS policies, and an auto-profile-on-signup trigger.
-4. Go to **Authentication → Providers** and make sure Email is enabled. For local dev you can disable "Confirm email" so signups work without inbox round-trips.
+4. **Upgrading from 1.x:** re-run `supabase/schema.sql`. It is idempotent and adds v2 columns (`status`, `notes`, `url`, `currency` on subscriptions; `display_name`, `monthly_budget`, `currency` on profiles).
+5. Go to **Authentication → Providers** and enable Email. Optionally enable **Google** for the landing-page OAuth button. For local dev you can disable "Confirm email" so signups work without inbox round-trips.
 
 ### 3. Stripe
 
@@ -66,17 +88,7 @@ cp .env.local.example .env.local
 
 5. Connect your bank account in **Settings → Payouts** so Stripe can pay you out. Stripe deposits funds 2–7 days after each charge.
 
-### 4. Run locally
-
-```bash
-npm run dev
-```
-
-Open http://localhost:3000. Sign up, add a subscription, and try the upgrade flow. Use Stripe's test card `4242 4242 4242 4242` with any future expiry and any CVC.
-
-In a separate terminal, keep `stripe listen` running so webhooks reach your local server.
-
-### 5. Deploy to Vercel
+### 4. Deploy to Vercel
 
 ```bash
 git init && git add . && git commit -m "initial"
@@ -89,7 +101,17 @@ git init && git add . && git commit -m "initial"
 4. Update the Stripe webhook endpoint URL to point at your production domain (step 4 above)
 5. Add the production URL to **Supabase → Authentication → URL Configuration → Site URL** so email confirmation links work
 
-Deploy. You're live.
+Deploy. You're live. Without env vars the marketing site and **Try the live demo** still work.
+
+---
+
+## Demo mode
+
+- Landing **Try the live demo** hits `/demo`, sets cookie `subtrack_demo=1`, and redirects to `/dashboard`.
+- Middleware allows `/dashboard`, `/subscriptions`, `/calendar`, `/analytics`, `/alerts`, and `/settings` when that cookie is present.
+- Subscriptions and profile are stored in `localStorage` (`subtrack_demo_subs`, `subtrack_demo_profile`) with a seed set (Netflix, Hulu, YouTube Premium, Spotify, ChatGPT, iCloud, unused gym, paused Adobe).
+- Demo users are treated as **Pro** so analytics and alerts are unlocked.
+- **Exit demo** / **Sign out** clears the cookie and both localStorage keys.
 
 ---
 
@@ -97,42 +119,61 @@ Deploy. You're live.
 
 ```
 app/
-  (app)/                  ← protected route group, requires auth
+  (app)/                  ← protected route group (auth or demo cookie)
     layout.tsx            ← sidebar shell, fetches user + profile
     dashboard/page.tsx
     subscriptions/page.tsx
+    calendar/page.tsx
     analytics/page.tsx
     alerts/page.tsx
+    settings/page.tsx
   api/
     stripe/
       checkout/route.ts   ← creates Stripe Checkout session
+      portal/route.ts     ← Stripe customer portal
       webhook/route.ts    ← updates is_pro on payment events
     subscriptions/
       route.ts            ← GET (list) + POST (create)
-      [id]/route.ts       ← DELETE
-  auth/callback/route.ts  ← Supabase email confirmation handler
+      [id]/route.ts       ← PATCH + DELETE
+    profile/route.ts      ← GET + PATCH display name / budget / currency
+  demo/route.ts           ← sets demo cookie, redirects to /dashboard
+  auth/callback/route.ts  ← Supabase email / OAuth handler
   page.tsx                ← landing + login
   layout.tsx
   globals.css
 
 components/
-  AppShell.tsx            ← sidebar + header + modals
-  LandingClient.tsx       ← marketing + auth form
+  AppShell.tsx            ← sidebar + header + command palette
+  LandingClient.tsx       ← marketing + auth form + demo CTA
   DashboardClient.tsx
   SubsClient.tsx
-  AnalyticsClient.tsx     ← Pro-gated AI predictions
-  AlertsClient.tsx        ← Pro-gated AI suggestions
-  AddModal.tsx
+  CalendarClient.tsx
+  AnalyticsClient.tsx
+  AlertsClient.tsx
+  SettingsClient.tsx
+  AddModal.tsx            ← add + edit
   Paywall.tsx             ← Stripe Checkout trigger
+  CommandPalette.tsx
+  ThemeProvider.tsx
 
 lib/
-  supabase/client.ts      ← browser client
+  supabase/client.ts      ← browser client (safe when env is missing)
   supabase/server.ts      ← server + service-role clients
+  supabase/env.ts
   stripe.ts
-  utils.ts                ← types, formatters, auto-categorization
+  utils.ts                ← types, formatters, auto-categorization, dates
+  cashflow.ts             ← roll-forward, windows, annualize
+  ics.ts                  ← VCALENDAR export
+  alerts.ts               ← buildAlerts()
+  csv.ts                  ← parse / serialize
+  demo.ts                 ← cookie + seed data
+  store.ts                ← demo localStorage vs authenticated API
+  session.ts              ← server session (demo or Supabase)
 
-middleware.ts             ← refreshes auth + protects routes
+tests/                    ← vitest, no backend required
+middleware.ts             ← refreshes auth + protects routes + demo cookie
 supabase/schema.sql       ← run this in Supabase SQL editor
+.github/workflows/ci.yml  ← Node 20, npm ci, test, lint
 ```
 
 ---
@@ -147,23 +188,27 @@ supabase/schema.sql       ← run this in Supabase SQL editor
 6. **Independently**, Stripe sends a webhook to `/api/stripe/webhook` with `checkout.session.completed`. Your handler verifies the signature, then sets `is_pro = true` on the user's profile row using the service-role Supabase client
 7. Money lands in your Stripe balance, which auto-pays out to your bank
 
-When a user cancels (via Stripe's customer portal — you can add a link to it later), Stripe sends `customer.subscription.deleted`, and the webhook flips `is_pro` back to `false`.
+When a user cancels via **Settings → Stripe customer portal**, Stripe sends `customer.subscription.deleted`, and the webhook flips `is_pro` back to `false`. Demo mode never calls Stripe.
 
 ---
 
-## Going further
+## Tests and CI
 
-**Things to add when you're ready:**
-- **Stripe customer portal**: one extra API route + button so users can manage/cancel their subscription themselves. ~20 lines of code.
-- **Real AI features**: replace the heuristic categorization and predictions with calls to the Anthropic or OpenAI API. The places to change are in `lib/utils.ts` (`autoCategorize`) and the prediction blocks in `AnalyticsClient.tsx` / `AlertsClient.tsx`.
-- **Email/push notifications** for upcoming charges: add a Vercel cron job that runs daily, queries `subscriptions` where `next_charge_date` is within 3 days, and sends emails via Resend.
-- **OAuth providers**: enable Google/Apple in Supabase's auth providers — no code changes needed, the existing `signInWithOAuth` just needs a button on the landing page.
-- **Usage tracking**: add a `last_used_date` updater (e.g. a browser extension or manual button) to make the "unused" detection meaningful.
+```bash
+npm test          # vitest run
+npm run test:watch
+npm run lint
+```
+
+Coverage includes `toMonthly`, `autoCategorize`, date helpers, `advanceChargeDate`, `fmt`, `buildAlerts` (including same-service and annualize), cashflow roll-forward, ICS export, CSV parse/serialize, and demo seed integrity (unused + upcoming + duplicate categories).
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on Node 20: `npm ci`, `npm test`, `npm run lint`.
 
 ---
 
 ## Notes
 
-- **Test mode vs live mode**: keep Stripe in test mode until you're ready to take real payments. To go live, swap your Stripe keys for live ones (`sk_live_...`) and re-create the Pro product in live mode (test products don't transfer).
-- **Free tier limits**: Supabase free tier is plenty for hundreds of users. Vercel hobby tier is fine until you hit serious traffic. Stripe takes ~2.9% + 30¢ per transaction with no monthly fee.
-- **Security**: the service-role Supabase key bypasses RLS. It's only used in `/api/stripe/webhook` and never exposed to the client. Don't import `createServiceClient` from any client component.
+- **Demo vs production:** `createClient` and middleware no longer crash when `NEXT_PUBLIC_SUPABASE_*` are unset. Auth and Stripe routes return errors instead of taking down the demo.
+- **Heuristics:** category detection, unused-sub suggestions, and forecasts are labeled as heuristics. There are no fake AI API calls.
+- **Test mode vs live mode:** keep Stripe in test mode until you're ready to take real payments. To go live, swap your Stripe keys for live ones (`sk_live_...`) and re-create the Pro product in live mode (test products don't transfer).
+- **Security:** the service-role Supabase key bypasses RLS. It's only used in `/api/stripe/webhook` and never exposed to the client. Don't import `createServiceClient` from any client component.

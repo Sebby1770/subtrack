@@ -1,15 +1,16 @@
-import { createClient } from '@/lib/supabase/server';
 import AnalyticsClient from '@/components/AnalyticsClient';
-import type { Subscription } from '@/lib/utils';
+import { getAppSession } from '@/lib/session';
+
+export const dynamic = 'force-dynamic';
 
 export default async function AnalyticsPage() {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  const [{ data: subs }, { data: profile }] = await Promise.all([
-    supabase.from('subscriptions').select('*').eq('user_id', user!.id),
-    supabase.from('profiles').select('is_pro').eq('id', user!.id).single(),
-  ]);
-
-  return <AnalyticsClient subs={(subs ?? []) as Subscription[]} isPro={profile?.is_pro ?? false} />;
+  const { subs, isDemo, profile } = await getAppSession();
+  return (
+    <AnalyticsClient
+      subs={subs}
+      isPro={profile.is_pro}
+      isDemo={isDemo}
+      currency={profile.currency}
+    />
+  );
 }

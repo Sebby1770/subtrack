@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { createClient } from '@/lib/supabase/server';
+import { hasSupabaseEnv } from '@/lib/supabase/env';
 
 export async function POST() {
   try {
+    if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_PRO_PRICE_ID || !hasSupabaseEnv()) {
+      return NextResponse.json({ error: 'Stripe is not configured.' }, { status: 503 });
+    }
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
