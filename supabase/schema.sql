@@ -4,6 +4,9 @@
 -- This script is idempotent — safe to re-run. Existing tables are left
 -- alone; existing policies and triggers are dropped and recreated so
 -- that edits to this file always take effect on the next run.
+--
+-- v2.0 adds columns via ALTER TABLE ... IF NOT EXISTS. Re-run this
+-- file after upgrading from 1.x.
 
 -- ============ profiles ============
 -- One row per user, mirrors auth.users. Tracks Pro status.
@@ -13,8 +16,15 @@ create table if not exists public.profiles (
   is_pro boolean default false,
   stripe_customer_id text unique,
   stripe_subscription_id text unique,
+  display_name text,
+  monthly_budget numeric(12, 2),
+  currency text default 'USD',
   created_at timestamptz default now()
 );
+
+alter table public.profiles add column if not exists display_name text;
+alter table public.profiles add column if not exists monthly_budget numeric(12, 2);
+alter table public.profiles add column if not exists currency text default 'USD';
 
 -- ============ subscriptions ============
 -- A user's tracked subscriptions (Netflix, Spotify, etc.)
@@ -27,8 +37,21 @@ create table if not exists public.subscriptions (
   category text default 'Other',
   next_charge_date date,
   last_used_date date,
+  status text default 'active',
+  notes text,
+  url text,
+  currency text default 'USD',
   created_at timestamptz default now()
 );
+
+alter table public.subscriptions add column if not exists status text default 'active';
+alter table public.subscriptions add column if not exists notes text;
+alter table public.subscriptions add column if not exists url text;
+alter table public.subscriptions add column if not exists currency text default 'USD';
+
+alter table public.subscriptions drop constraint if exists subscriptions_status_check;
+alter table public.subscriptions add constraint subscriptions_status_check
+  check (status in ('active', 'paused', 'cancelled'));
 
 create index if not exists subscriptions_user_id_idx on public.subscriptions(user_id);
 

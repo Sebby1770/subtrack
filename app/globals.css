@@ -6,11 +6,18 @@
 
 :root {
   --bg: #fafaf9;
+  --fg: #0f172a;
 }
 
-html, body {
+.dark {
+  --bg: #0c0f14;
+  --fg: #e8eef6;
+}
+
+html,
+body {
   background: var(--bg);
-  color: #0f172a;
+  color: var(--fg);
   font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -25,6 +32,12 @@ html, body {
   border: 1px solid #f1f5f9;
   border-radius: 16px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.03);
+}
+
+.dark .card {
+  background: #151a22;
+  border-color: #1e2937;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24), 0 4px 16px rgba(0, 0, 0, 0.18);
 }
 
 .btn-primary {
@@ -47,4 +60,56 @@ html, body {
   opacity: 0.6;
   cursor: not-allowed;
   transform: none;
+}
+
+.dark .btn-primary {
+  background: #e8eef6;
+  color: #0c0f14;
+}
+.dark .btn-primary:hover {
+  background: #f8fafc;
+}
+
+.btn-secondary {
+  background: #f1f5f9;
+  color: #0f172a;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-weight: 500;
+  font-size: 14px;
+  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.btn-secondary:hover {
+  background: #e2e8f0;
+}
+.dark .btn-secondary {
+  background: #1e2937;
+  color: #e2e8f0;
+}
+.dark .btn-secondary:hover {
+  background: #334155;
+}
+
+.input {
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  background: white;
+  color: inherit;
+}
+.input:focus {
+  outline: none;
+  border-color: #94a3b8;
+}
+.dark .input {
+  background: #0f172a;
+  border-color: #334155;
+}
+.dark .input:focus {
+  border-color: #64748b;
 }

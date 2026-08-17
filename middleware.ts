@@ -1,8 +1,25 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { DEMO_COOKIE } from '@/lib/demo';
+import { hasSupabaseEnv } from '@/lib/supabase/env';
+
+const PROTECTED = ['/dashboard', '/subscriptions', '/analytics', '/alerts', '/calendar', '/settings'];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
+  const isProtected = PROTECTED.some((p) => request.nextUrl.pathname.startsWith(p));
+  const isDemo = request.cookies.get(DEMO_COOKIE)?.value === '1';
+
+  if (isDemo) {
+    return response;
+  }
+
+  if (!hasSupabaseEnv()) {
+    if (isProtected) {
+      return NextResponse.redirect(new URL('/', request.url));
+    }
+    return response;
+  }
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -13,23 +30,17 @@ export async function middleware(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
-          );
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options)
-          );
+          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
     }
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
-
-  // Protect /dashboard, /subscriptions, /analytics, /alerts
-  const protectedPaths = ['/dashboard', '/subscriptions', '/analytics', '/alerts'];
-  const isProtected = protectedPaths.some(p => request.nextUrl.pathname.startsWith(p));
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (isProtected && !user) {
     return NextResponse.redirect(new URL('/', request.url));

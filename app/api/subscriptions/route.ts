@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { autoCategorize } from '@/lib/utils';
+import { hasSupabaseEnv } from '@/lib/supabase/env';
+import { autoCategorize, defaultNextCharge, todayISO } from '@/lib/utils';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  if (!hasSupabaseEnv()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const { data, error } = await supabase
@@ -18,18 +24,18 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  if (!hasSupabaseEnv()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { name, price, cycle } = await req.json();
-  if (!name || !price || !cycle) {
+  const body = await req.json();
+  const { name, price, cycle, category, next_charge_date, last_used_date, notes, url, status, currency } = body;
+  if (!name || price == null || !cycle) {
     return NextResponse.json({ error: 'Missing fields' }, { status: 400 });
   }
-
-  // Default next charge to 30 days out
-  const nextCharge = new Date();
-  nextCharge.setDate(nextCharge.getDate() + (cycle === 'weekly' ? 7 : cycle === 'yearly' ? 365 : 30));
 
   const { data, error } = await supabase
     .from('subscriptions')
@@ -38,9 +44,13 @@ export async function POST(req: NextRequest) {
       name,
       price: parseFloat(price),
       cycle,
-      category: autoCategorize(name),
-      next_charge_date: nextCharge.toISOString().split('T')[0],
-      last_used_date: new Date().toISOString().split('T')[0],
+      category: category || autoCategorize(name),
+      next_charge_date: next_charge_date || defaultNextCharge(cycle),
+      last_used_date: last_used_date || todayISO(),
+      notes: notes || null,
+      url: url || null,
+      status: status || 'active',
+      currency: currency || 'USD',
     })
     .select()
     .single();

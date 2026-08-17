@@ -1,10 +1,12 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
 import LandingClient from '@/components/LandingClient';
+import { getAppSession } from '@/lib/session';
+import { hasSupabaseEnv } from '@/lib/supabase/env';
+
+export const dynamic = 'force-dynamic';
 
 export default async function Home() {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user) redirect('/dashboard');
-  return <LandingClient />;
+  const session = await getAppSession();
+  if (session.isDemo || session.userId) redirect('/dashboard');
+  return <LandingClient supabaseConfigured={hasSupabaseEnv()} />;
 }

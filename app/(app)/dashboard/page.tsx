@@ -1,14 +1,16 @@
-import { createClient } from '@/lib/supabase/server';
 import DashboardClient from '@/components/DashboardClient';
-import type { Subscription } from '@/lib/utils';
+import { getAppSession } from '@/lib/session';
+
+export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  const { data: subs } = await supabase
-    .from('subscriptions')
-    .select('*')
-    .eq('user_id', user!.id);
-
-  return <DashboardClient subs={(subs ?? []) as Subscription[]} />;
+  const { subs, isDemo, profile } = await getAppSession();
+  return (
+    <DashboardClient
+      subs={subs}
+      isDemo={isDemo}
+      budget={profile.monthly_budget}
+      currency={profile.currency}
+    />
+  );
 }

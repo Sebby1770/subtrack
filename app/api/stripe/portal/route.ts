@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { createClient } from '@/lib/supabase/server';
+import { hasSupabaseEnv } from '@/lib/supabase/env';
 
 // Creates a Stripe Billing Portal session so users can manage or
 // cancel their own subscription. Prevents support load and chargebacks.
 export async function POST() {
+  if (!process.env.STRIPE_SECRET_KEY || !hasSupabaseEnv()) {
+    return NextResponse.json({ error: 'Stripe is not configured.' }, { status: 503 });
+  }
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
 

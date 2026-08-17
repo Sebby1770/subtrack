@@ -1,78 +1,84 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { AlertTriangle, TrendingUp, Calendar, Sparkles, Lock, Zap } from 'lucide-react';
-import { Subscription, toMonthly, fmt, daysSince, daysBetween } from '@/lib/utils';
+import { useState } from 'react';
+import { AlertTriangle, TrendingUp, Calendar, Sparkles, Lock, Zap, Wallet } from 'lucide-react';
+import { Subscription, toMonthly, fmt, daysSince } from '@/lib/utils';
+import { buildAlerts, type AlertKind } from '@/lib/alerts';
+import { useLiveProfile, useLiveSubs } from '@/lib/store';
 import Paywall from './Paywall';
 
-export default function AlertsClient({ subs, isPro }: { subs: Subscription[]; isPro: boolean }) {
+const ICONS: Record<AlertKind, typeof AlertTriangle> = {
+  unused: TrendingUp,
+  'renewing-soon': Calendar,
+  duplicate: AlertTriangle,
+  'over-budget': Wallet,
+};
+
+const COLORS: Record<AlertKind, 'amber' | 'red' | 'blue' | 'violet'> = {
+  unused: 'red',
+  'renewing-soon': 'blue',
+  duplicate: 'amber',
+  'over-budget': 'violet',
+};
+
+export default function AlertsClient({
+  subs: initialSubs,
+  isPro,
+  isDemo,
+  budget,
+  currency,
+}: {
+  subs: Subscription[];
+  isPro: boolean;
+  isDemo: boolean;
+  budget: number | null;
+  currency: string;
+}) {
   const [showPaywall, setShowPaywall] = useState(false);
-
-  const duplicates = useMemo(() => {
-    const byCat: Record<string, Subscription[]> = {};
-    subs.forEach((s) => {
-      (byCat[s.category] ||= []).push(s);
-    });
-    return Object.values(byCat).filter((arr) => arr.length > 1);
-  }, [subs]);
-
-  const unused = subs.filter((s) => daysSince(s.last_used_date) > 30);
-  const upcoming = subs.filter((s) => {
-    const d = daysBetween(s.next_charge_date);
-    return d >= 0 && d <= 7;
-  });
+  const [subs] = useLiveSubs(initialSubs, isDemo);
+  const [profile] = useLiveProfile(
+    { email: '', is_pro: isPro, display_name: '', monthly_budget: budget, currency },
+    isDemo
+  );
+  const unlocked = isPro || isDemo;
+  const alerts = buildAlerts(subs, profile.monthly_budget);
+  const unused = subs.filter((s) => s.last_used_date && daysSince(s.last_used_date) > 30);
   const aiSuggestions = unused.slice(0, 3);
-
-  const hasAlerts = duplicates.length || unused.length || upcoming.length;
 
   return (
     <div className="space-y-4">
-      {!hasAlerts && (
+      {alerts.length === 0 && (
         <div className="card p-12 text-center">
           <p className="text-slate-500">No alerts right now. Everything looks healthy.</p>
         </div>
       )}
 
-      {duplicates.map((group, i) => (
-        <AlertCard key={`dup${i}`} icon={AlertTriangle} color="amber" title="Possible duplicate services">
-          You have {group.length} {group[0].category.toLowerCase()} subscriptions: {group.map((s) => s.name).join(', ')}.
-          Consider consolidating to save {fmt(group.slice(1).reduce((a, s) => a + toMonthly(s), 0))}/mo.
+      {alerts.map((alert) => (
+        <AlertCard key={alert.id} icon={ICONS[alert.kind]} color={COLORS[alert.kind]} title={alert.title}>
+          {alert.message}
         </AlertCard>
       ))}
-
-      {unused.map((s) => (
-        <AlertCard key={`un${s.id}`} icon={TrendingUp} color="red" title={`${s.name} appears unused`}>
-          Last activity {daysSince(s.last_used_date)} days ago. You&apos;re paying {fmt(toMonthly(s))}/mo for this.
-        </AlertCard>
-      ))}
-
-      {upcoming.map((s) => {
-        const d = daysBetween(s.next_charge_date);
-        return (
-          <AlertCard key={`up${s.id}`} icon={Calendar} color="blue" title={`${s.name} renews soon`}>
-            {fmt(s.price)} will be charged in {d} day{d !== 1 ? 's' : ''}.
-          </AlertCard>
-        );
-      })}
 
       <div className="card p-6 relative overflow-hidden">
         <div className="flex items-center gap-2 mb-1">
           <Sparkles size={16} className="text-amber-600" />
-          <h3 className="font-semibold text-slate-900">AI cancellation suggestions</h3>
-          <span className="text-[10px] font-semibold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">PRO</span>
+          <h3 className="font-semibold text-slate-900 dark:text-slate-100">Cancellation suggestions</h3>
+          <span className="text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 px-1.5 py-0.5 rounded">
+            PRO
+          </span>
         </div>
-        <p className="text-xs text-slate-500 mb-4">Personalized recommendations based on your usage</p>
-        <div className={!isPro ? 'blur-sm pointer-events-none' : ''}>
+        <p className="text-xs text-slate-500 mb-4">Heuristic based on last-used dates — not a live model</p>
+        <div className={!unlocked ? 'blur-sm pointer-events-none' : ''}>
           <div className="space-y-2">
             {aiSuggestions.length === 0 && (
               <div className="text-sm text-slate-500">No suggestions yet — keep tracking your subs.</div>
             )}
             {aiSuggestions.map((s) => (
-              <div key={s.id} className="flex items-center justify-between bg-slate-50 rounded-lg p-3">
+              <div key={s.id} className="flex items-center justify-between bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
                 <div>
                   <div className="font-medium text-sm">Cancel {s.name}</div>
                   <div className="text-xs text-slate-500">
-                    Save {fmt(toMonthly(s) * 12)}/year · low confidence usage
+                    Save {fmt(toMonthly(s) * 12, s.currency || currency)}/year · unused {daysSince(s.last_used_date)} days
                   </div>
                 </div>
                 <Zap size={16} className="text-amber-500" />
@@ -80,8 +86,8 @@ export default function AlertsClient({ subs, isPro }: { subs: Subscription[]; is
             ))}
           </div>
         </div>
-        {!isPro && (
-          <div className="absolute inset-0 flex items-center justify-center bg-white/40 backdrop-blur-[2px]">
+        {!unlocked && (
+          <div className="absolute inset-0 flex items-center justify-center bg-white/40 dark:bg-slate-950/40 backdrop-blur-[2px]">
             <button onClick={() => setShowPaywall(true)} className="btn-primary">
               <Lock size={14} /> Unlock with Pro
             </button>
@@ -100,17 +106,23 @@ function AlertCard({
   title,
   children,
 }: {
-  icon: any;
-  color: 'amber' | 'red' | 'blue';
+  icon: typeof AlertTriangle;
+  color: 'amber' | 'red' | 'blue' | 'violet';
   title: string;
   children: React.ReactNode;
 }) {
   const colors = {
-    amber: 'bg-amber-50 border-amber-200 text-amber-900',
-    red: 'bg-red-50 border-red-200 text-red-900',
-    blue: 'bg-blue-50 border-blue-200 text-blue-900',
+    amber: 'bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/40 dark:border-amber-900 dark:text-amber-100',
+    red: 'bg-red-50 border-red-200 text-red-900 dark:bg-red-950/40 dark:border-red-900 dark:text-red-100',
+    blue: 'bg-blue-50 border-blue-200 text-blue-900 dark:bg-blue-950/40 dark:border-blue-900 dark:text-blue-100',
+    violet: 'bg-violet-50 border-violet-200 text-violet-900 dark:bg-violet-950/40 dark:border-violet-900 dark:text-violet-100',
   };
-  const iconColors = { amber: 'text-amber-600', red: 'text-red-600', blue: 'text-blue-600' };
+  const iconColors = {
+    amber: 'text-amber-600',
+    red: 'text-red-600',
+    blue: 'text-blue-600',
+    violet: 'text-violet-600',
+  };
   return (
     <div className={`card p-5 border ${colors[color]}`}>
       <div className="flex gap-3">
