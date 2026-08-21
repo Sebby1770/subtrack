@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { autoCategorize } from '@/lib/utils';
+import type { Cycle, SubStatus } from '@/lib/utils';
+
+const CYCLES: Cycle[] = ['weekly', 'monthly', 'yearly'];
+const STATUSES: SubStatus[] = ['active', 'paused', 'canceled'];
 
 export async function GET() {
   const supabase = createClient();
@@ -22,12 +26,23 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { name, price, cycle } = await req.json();
-  if (!name || !price || !cycle) {
+  const body = await req.json();
+  const { name, price, cycle, category, next_charge_date, last_used_date, status, notes } = body;
+  if (!name || price == null || !cycle) {
     return NextResponse.json({ error: 'Missing fields' }, { status: 400 });
   }
+  if (!CYCLES.includes(cycle)) {
+    return NextResponse.json({ error: 'Invalid cycle' }, { status: 400 });
+  }
+  if (status != null && status !== '' && !STATUSES.includes(status)) {
+    return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
+  }
 
-  // Default next charge to 30 days out
+  const parsedPrice = parseFloat(price);
+  if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+    return NextResponse.json({ error: 'Invalid price' }, { status: 400 });
+  }
+
   const nextCharge = new Date();
   nextCharge.setDate(nextCharge.getDate() + (cycle === 'weekly' ? 7 : cycle === 'yearly' ? 365 : 30));
 
@@ -36,11 +51,13 @@ export async function POST(req: NextRequest) {
     .insert({
       user_id: user.id,
       name,
-      price: parseFloat(price),
+      price: parsedPrice,
       cycle,
-      category: autoCategorize(name),
-      next_charge_date: nextCharge.toISOString().split('T')[0],
-      last_used_date: new Date().toISOString().split('T')[0],
+      category: category || autoCategorize(name),
+      next_charge_date: next_charge_date || nextCharge.toISOString().split('T')[0],
+      last_used_date: last_used_date || new Date().toISOString().split('T')[0],
+      status: status || 'active',
+      notes: notes ?? null,
     })
     .select()
     .single();

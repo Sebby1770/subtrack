@@ -27,6 +27,8 @@ create table if not exists public.subscriptions (
   category text default 'Other',
   next_charge_date date,
   last_used_date date,
+  status text default 'active',
+  notes text,
   created_at timestamptz default now()
 );
 
@@ -76,3 +78,8 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- 2.0.0 additive columns for existing databases (CREATE TABLE IF NOT EXISTS
+-- above does not alter already-created tables)
+alter table public.subscriptions add column if not exists status text default 'active';
+alter table public.subscriptions add column if not exists notes text;

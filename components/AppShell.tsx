@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  LayoutDashboard, List, BarChart3, Bell, Plus, CreditCard, LogOut, Sparkles, Menu, X, Settings,
+  LayoutDashboard, List, CalendarDays, BarChart3, Bell, Plus, CreditCard, LogOut, Sparkles, Menu, X, Settings,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import AddModal from './AddModal';
@@ -13,6 +13,7 @@ import Paywall from './Paywall';
 const NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/subscriptions', label: 'Subscriptions', icon: List },
+  { href: '/calendar', label: 'Calendar', icon: CalendarDays },
   { href: '/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/alerts', label: 'Alerts', icon: Bell },
 ];
@@ -59,6 +60,7 @@ export default function AppShell({
   const subtitle: Record<string, string> = {
     Dashboard: 'Your subscription overview',
     Subscriptions: 'All your tracked subs',
+    Calendar: 'Upcoming charges by month',
     Analytics: 'Spending insights and trends',
     Alerts: 'Smart recommendations',
   };

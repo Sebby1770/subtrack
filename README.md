@@ -5,12 +5,16 @@ A production-ready SaaS for tracking and managing subscriptions. Built with Next
 **Live features:**
 - Email/password auth via Supabase
 - Per-user subscription tracking with row-level security
-- Dashboard with monthly totals, upcoming charges, category breakdown
+- Dashboard with MRR, yearly / ARR, upcoming charges, category breakdown
+- Calendar month view of charges (prev/next month)
+- CSV import and export of subscriptions
 - Spending analytics (trend chart, category bars)
 - Smart alerts (duplicates, unused, upcoming renewals)
 - Auto-categorization of new subscriptions
+- Paused / canceled status — MRR treats paused and canceled as $0
 - $5/mo Pro tier via Stripe Checkout, gated AI features
 - Mobile responsive
+- Pure money/calendar/CSV engines with Vitest (`npm test`) — no live Stripe or Supabase required
 
 ---
 
@@ -32,7 +36,7 @@ cp .env.local.example .env.local
    - `Project URL` → `NEXT_PUBLIC_SUPABASE_URL`
    - `anon public` key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `service_role` key → `SUPABASE_SERVICE_ROLE_KEY` (keep this secret — server-only)
-3. Open the **SQL Editor**, paste the contents of `supabase/schema.sql`, and run it. This creates the `profiles` and `subscriptions` tables, RLS policies, and an auto-profile-on-signup trigger.
+3. Open the **SQL Editor**, paste the contents of `supabase/schema.sql`, and run it. This creates the `profiles` and `subscriptions` tables, RLS policies, and an auto-profile-on-signup trigger. Re-run it after upgrading to 2.0.0 — the script is idempotent and adds `status` and `notes` without dropping data.
 4. Go to **Authentication → Providers** and make sure Email is enabled. For local dev you can disable "Confirm email" so signups work without inbox round-trips.
 
 ### 3. Stripe
@@ -66,7 +70,17 @@ cp .env.local.example .env.local
 
 5. Connect your bank account in **Settings → Payouts** so Stripe can pay you out. Stripe deposits funds 2–7 days after each charge.
 
-### 4. Run locally
+### 4. Tests
+
+Forecast, calendar, and CSV parsers are pure TypeScript. They do not call Stripe or Supabase.
+
+```bash
+npm test
+```
+
+Monthly `nextOccurrence` clamps to the last day of the target month (for example `2026-01-31` → `2026-02-28`) and then walks from that clamped date.
+
+### 5. Run locally
 
 ```bash
 npm run dev
@@ -76,7 +90,7 @@ Open http://localhost:3000. Sign up, add a subscription, and try the upgrade flo
 
 In a separate terminal, keep `stripe listen` running so webhooks reach your local server.
 
-### 5. Deploy to Vercel
+### 6. Deploy to Vercel
 
 ```bash
 git init && git add . && git commit -m "initial"
@@ -101,6 +115,7 @@ app/
     layout.tsx            ← sidebar shell, fetches user + profile
     dashboard/page.tsx
     subscriptions/page.tsx
+    calendar/page.tsx
     analytics/page.tsx
     alerts/page.tsx
   api/
@@ -119,7 +134,8 @@ components/
   AppShell.tsx            ← sidebar + header + modals
   LandingClient.tsx       ← marketing + auth form
   DashboardClient.tsx
-  SubsClient.tsx
+  SubsClient.tsx          ← CSV import / export
+  CalendarClient.tsx
   AnalyticsClient.tsx     ← Pro-gated AI predictions
   AlertsClient.tsx        ← Pro-gated AI suggestions
   AddModal.tsx
@@ -130,6 +146,10 @@ lib/
   supabase/server.ts      ← server + service-role clients
   stripe.ts
   utils.ts                ← types, formatters, auto-categorization
+  forecast.ts             ← MRR/ARR, nextOccurrence, charges, month grid
+  csv.ts                  ← csvEscape, import / export
+  forecast.test.ts
+  csv.test.ts
 
 middleware.ts             ← refreshes auth + protects routes
 supabase/schema.sql       ← run this in Supabase SQL editor

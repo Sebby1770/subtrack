@@ -1,4 +1,5 @@
 export type Cycle = 'weekly' | 'monthly' | 'yearly';
+export type SubStatus = 'active' | 'paused' | 'canceled';
 
 export interface Subscription {
   id: string;
@@ -10,9 +11,15 @@ export interface Subscription {
   next_charge_date: string | null;
   last_used_date: string | null;
   created_at: string;
+  status?: SubStatus;
+  notes?: string;
 }
 
-export const toMonthly = (s: Pick<Subscription, 'price' | 'cycle'>): number => {
+export const isActiveSub = (s: { status?: SubStatus }): boolean =>
+  (s.status ?? 'active') === 'active';
+
+export const toMonthly = (s: Pick<Subscription, 'price' | 'cycle'> & { status?: SubStatus }): number => {
+  if (!isActiveSub(s)) return 0;
   if (s.cycle === 'yearly') return s.price / 12;
   if (s.cycle === 'weekly') return s.price * 4.33;
   return s.price;

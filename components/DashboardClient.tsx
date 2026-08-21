@@ -1,13 +1,16 @@
 'use client';
 
 import { useMemo } from 'react';
+import Link from 'next/link';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { Calendar } from 'lucide-react';
-import { Subscription, toMonthly, fmt, CATEGORY_COLORS, daysBetween, daysSince } from '@/lib/utils';
+import { Subscription, toMonthly, fmt, CATEGORY_COLORS, daysBetween, daysSince, isActiveSub } from '@/lib/utils';
+import { arr, mrr, upcomingCharges } from '@/lib/forecast';
 
 export default function DashboardClient({ subs }: { subs: Subscription[] }) {
-  const monthlyTotal = subs.reduce((a, s) => a + toMonthly(s), 0);
-  const yearlyTotal = monthlyTotal * 12;
+  const monthlyTotal = mrr(subs);
+  const yearlyTotal = arr(subs);
+  const pausedCount = subs.filter((s) => s.status === 'paused').length;
 
   const duplicates = useMemo(() => {
     const byCat: Record<string, Subscription[]> = {};
@@ -17,20 +20,19 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
     return Object.values(byCat).filter((arr) => arr.length > 1);
   }, [subs]);
 
-  const unused = subs.filter((s) => daysSince(s.last_used_date) > 30);
+  const unused = subs.filter((s) => isActiveSub(s) && daysSince(s.last_used_date) > 30);
   const wastedMonthly = unused.reduce((a, s) => a + toMonthly(s), 0);
 
-  const upcoming = [...subs]
-    .filter((s) => s.next_charge_date)
-    .sort((a, b) => daysBetween(a.next_charge_date) - daysBetween(b.next_charge_date))
-    .slice(0, 5);
+  const upcoming = upcomingCharges(subs, 30).slice(0, 5);
 
   const pieData = useMemo(() => {
     const map: Record<string, number> = {};
     subs.forEach((s) => {
       map[s.category] = (map[s.category] || 0) + toMonthly(s);
     });
-    return Object.entries(map).map(([name, value]) => ({ name, value: +value.toFixed(2) }));
+    return Object.entries(map)
+      .filter(([, value]) => value > 0)
+      .map(([name, value]) => ({ name, value: +value.toFixed(2) }));
   }, [subs]);
 
   if (subs.length === 0) {
@@ -46,11 +48,17 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
-        <StatCard label="Monthly spend" value={fmt(monthlyTotal)} sub="across all subs" accent />
-        <StatCard label="Yearly projection" value={fmt(yearlyTotal)} sub={`${subs.length} subscriptions`} />
+        <StatCard label="Monthly spend" value={fmt(monthlyTotal)} sub="MRR · active only" accent />
+        <StatCard label="Yearly / ARR" value={fmt(yearlyTotal)} sub={`${subs.length} subscription${subs.length === 1 ? '' : 's'}`} />
         <StatCard label="Potential savings" value={fmt(wastedMonthly)} sub={`${unused.length} unused`} warn={unused.length > 0} />
         <StatCard label="Duplicates found" value={String(duplicates.length)} sub="overlapping services" warn={duplicates.length > 0} />
       </div>
+
+      {pausedCount > 0 && (
+        <div className="card px-5 py-3 text-sm text-slate-600">
+          {pausedCount} paused subscription{pausedCount === 1 ? '' : 's'} excluded from MRR and ARR
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-3 gap-5">
         <div className="card p-6 lg:col-span-2">
@@ -59,31 +67,33 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
               <h3 className="font-semibold text-slate-900">Upcoming charges</h3>
               <p className="text-xs text-slate-500 mt-0.5">Next 30 days</p>
             </div>
-            <Calendar size={18} className="text-slate-400" />
+            <Link href="/calendar" className="text-slate-400 hover:text-slate-700 transition" title="Open calendar">
+              <Calendar size={18} />
+            </Link>
           </div>
           <div className="space-y-1">
             {upcoming.length === 0 && (
               <p className="text-sm text-slate-500 py-4">No upcoming charges scheduled.</p>
             )}
-            {upcoming.map((s) => {
-              const days = daysBetween(s.next_charge_date);
+            {upcoming.map((c) => {
+              const days = daysBetween(c.date);
               return (
-                <div key={s.id} className="flex items-center justify-between py-3 border-b border-slate-100 last:border-0">
+                <div key={`${c.sub.id}-${c.date}`} className="flex items-center justify-between py-3 border-b border-slate-100 last:border-0">
                   <div className="flex items-center gap-3">
                     <div
                       className="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-semibold text-white"
-                      style={{ background: CATEGORY_COLORS[s.category] || '#cbd5e1' }}
+                      style={{ background: CATEGORY_COLORS[c.sub.category] || '#cbd5e1' }}
                     >
-                      {s.name[0]}
+                      {c.sub.name[0]}
                     </div>
                     <div>
-                      <div className="font-medium text-sm text-slate-900">{s.name}</div>
+                      <div className="font-medium text-sm text-slate-900">{c.sub.name}</div>
                       <div className="text-xs text-slate-500">
-                        in {days} day{days !== 1 ? 's' : ''} · {s.category}
+                        in {days} day{days !== 1 ? 's' : ''} · {c.sub.category}
                       </div>
                     </div>
                   </div>
-                  <div className="font-semibold text-sm tabular-nums">{fmt(s.price)}</div>
+                  <div className="font-semibold text-sm tabular-nums">{fmt(c.amount)}</div>
                 </div>
               );
             })}

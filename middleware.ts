@@ -28,7 +28,7 @@ export async function middleware(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
 
   // Protect /dashboard, /subscriptions, /analytics, /alerts
-  const protectedPaths = ['/dashboard', '/subscriptions', '/analytics', '/alerts'];
+  const protectedPaths = ['/dashboard', '/subscriptions', '/calendar', '/analytics', '/alerts'];
   const isProtected = protectedPaths.some(p => request.nextUrl.pathname.startsWith(p));
 
   if (isProtected && !user) {

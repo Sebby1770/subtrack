@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { AlertTriangle, TrendingUp, Calendar, Sparkles, Lock, Zap } from 'lucide-react';
-import { Subscription, toMonthly, fmt, daysSince, daysBetween } from '@/lib/utils';
+import { Subscription, toMonthly, fmt, daysSince, daysBetween, isActiveSub } from '@/lib/utils';
 import Paywall from './Paywall';
 
 export default function AlertsClient({ subs, isPro }: { subs: Subscription[]; isPro: boolean }) {
@@ -16,8 +16,9 @@ export default function AlertsClient({ subs, isPro }: { subs: Subscription[]; is
     return Object.values(byCat).filter((arr) => arr.length > 1);
   }, [subs]);
 
-  const unused = subs.filter((s) => daysSince(s.last_used_date) > 30);
+  const unused = subs.filter((s) => isActiveSub(s) && daysSince(s.last_used_date) > 30);
   const upcoming = subs.filter((s) => {
+    if (!isActiveSub(s)) return false;
     const d = daysBetween(s.next_charge_date);
     return d >= 0 && d <= 7;
   });
