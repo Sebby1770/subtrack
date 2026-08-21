@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.4.0] — 2026-08-21
+
+### Added
+- Forecast engines in `lib/forecast.ts`: `weeklyBurn` (MRR × 12 / 52), `cycleMix` (active count and MRR by weekly/monthly/yearly), `collisionDays` (upcoming dates with 2+ charges: `{date, count, amount, names}`), `pauseTopSavings` (top N stack-rank names and MRR; `n` is floored, below 1 yields empty).
+- What-if page: weekly burn, pause-top-3 savings, cycle-mix table, 30-day collision list.
+- Dashboard: weekly burn and collision-day count.
+- GitHub Pages demo (`docs/`): cycle mix, collision line, weekly burn, pause-top-3 savings, and a **Pause top 3** button. Storage key remains `subtrack-demo-v22`. Live: https://sebby1770.github.io/subtrack/
+
+## [2.3.0] — 2026-08-21
+
+### Added
+- Forecast engines in `lib/forecast.ts`: `stackRank` (active subs by monthly MRR desc then name; `{name, mrr, share}[]` with share of total MRR, 0 if MRR is 0), `peakMonth` (`{month: 1–12, amount}` of max `cashflowByMonth`; ties pick the smallest month number), `nextBigCharge` (largest `upcomingCharges` amount within N days, default 30; ties: earlier date then name; null if none).
+- What-if page: stack-rank table (top 5), peak month line, next big charge line.
+- Dashboard: next big charge line when a charge is present.
+- GitHub Pages demo (`docs/`): stack rank (top 5), peak month, next big charge, and a **Pause unused** button that sets `status` to `paused` on active subs idle 30+ days. Storage key remains `subtrack-demo-v22` (migrated from v21). Live: https://sebby1770.github.io/subtrack/
+
 ## [2.2.0] — 2026-08-21
 
 ### Added

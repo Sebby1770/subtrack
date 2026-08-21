@@ -5,9 +5,16 @@ import {
   budgetGap,
   cancelUnusedSavings,
   cashflowByMonth,
+  collisionDays,
+  cycleMix,
   duplicateNames,
   herfindahl,
   largestCategory,
+  nextBigCharge,
+  pauseTopSavings,
+  peakMonth,
+  stackRank,
+  weeklyBurn,
 } from '@/lib/forecast';
 import { Subscription, daysSince, fmt, isActiveSub, toMonthly } from '@/lib/utils';
 
@@ -39,12 +46,19 @@ export default function WhatIfClient({ subs }: { subs: Subscription[] }) {
   const hhi = useMemo(() => herfindahl(subs), [subs]);
   const largest = useMemo(() => largestCategory(subs), [subs]);
   const gap = useMemo(() => budgetGap(subs, monthlyBudget), [subs, monthlyBudget]);
+  const ranked = useMemo(() => stackRank(subs).slice(0, 5), [subs]);
+  const peak = useMemo(() => peakMonth(subs, year), [subs, year]);
+  const big = useMemo(() => nextBigCharge(subs), [subs]);
+  const burn = useMemo(() => weeklyBurn(subs), [subs]);
+  const mix = useMemo(() => cycleMix(subs), [subs]);
+  const collisions = useMemo(() => collisionDays(subs), [subs]);
+  const pauseTop = useMemo(() => pauseTopSavings(subs, 3), [subs]);
 
   if (subs.length === 0) {
     return (
       <div className="card p-12 text-center">
         <h3 className="display text-2xl font-medium mb-2">Nothing to model yet</h3>
-        <p className="text-slate-500">Add a subscription to see budget gap, concentration, unused savings, and cashflow.</p>
+        <p className="text-slate-500">Add a subscription to see stack rank, cycle mix, collisions, peak month, next big charge, budget, and cashflow.</p>
       </div>
     );
   }
@@ -120,6 +134,114 @@ export default function WhatIfClient({ subs }: { subs: Subscription[] }) {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="card p-5 space-y-2 text-sm text-slate-600">
+        <div>
+          Peak month{' '}
+          <span className="font-medium text-slate-900">
+            {MONTHS[peak.month - 1]} {year}
+          </span>{' '}
+          · <span className="tabular-nums font-medium text-slate-900">{fmt(peak.amount)}</span>
+        </div>
+        <div>
+          {big ? (
+            <>
+              Next big charge{' '}
+              <span className="font-medium text-slate-900">{big.sub.name}</span>{' '}
+              · <span className="tabular-nums font-medium text-slate-900">{fmt(big.amount)}</span> on {big.date}
+            </>
+          ) : (
+            <>Next big charge · none in the next 30 days</>
+          )}
+        </div>
+        <div>
+          Weekly burn <span className="tabular-nums font-medium text-slate-900">{fmt(burn)}</span> · ARR / 52
+        </div>
+        <div>
+          Pause top 3 would save{' '}
+          <span className="tabular-nums font-medium text-slate-900">{fmt(pauseTop.mrr)}</span>
+          {pauseTop.names.length ? ` · ${pauseTop.names.join(', ')}` : ''}
+        </div>
+      </div>
+
+      <div className="card p-6 overflow-x-auto">
+        <div className="mb-5">
+          <h3 className="font-semibold text-slate-900">Cycle mix</h3>
+          <p className="text-xs text-slate-500 mt-0.5">Active subscriptions by billing cycle</p>
+        </div>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs uppercase tracking-wider text-slate-400">
+              <th className="font-medium pb-3 pr-4">Cycle</th>
+              <th className="font-medium pb-3 pr-4 text-right">Count</th>
+              <th className="font-medium pb-3 text-right">MRR</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(['weekly', 'monthly', 'yearly'] as const).map((cycle) => (
+              <tr key={cycle} className="border-t border-slate-100">
+                <td className="py-3 pr-4 capitalize text-slate-900">{cycle}</td>
+                <td className="py-3 pr-4 text-right tabular-nums">{mix[cycle].count}</td>
+                <td className="py-3 text-right tabular-nums font-medium">{fmt(mix[cycle].mrr)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="card p-6">
+        <div className="mb-5">
+          <h3 className="font-semibold text-slate-900">Charge collisions</h3>
+          <p className="text-xs text-slate-500 mt-0.5">Days in the next 30 with two or more active charges</p>
+        </div>
+        {collisions.length === 0 ? (
+          <p className="text-sm text-slate-500">No same-day collisions in the next 30 days.</p>
+        ) : (
+          <div className="space-y-1">
+            {collisions.map((row) => (
+              <div key={row.date} className="flex items-center justify-between py-3 border-b border-slate-100 last:border-0">
+                <div>
+                  <div className="font-medium text-sm text-slate-900">{row.date}</div>
+                  <div className="text-xs text-slate-500">{row.names.join(', ')}</div>
+                </div>
+                <div className="text-right">
+                  <div className="font-semibold text-sm tabular-nums">{fmt(row.amount)}</div>
+                  <div className="text-xs text-slate-500">{row.count} charges</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="card p-6 overflow-x-auto">
+        <div className="mb-5">
+          <h3 className="font-semibold text-slate-900">Stack rank</h3>
+          <p className="text-xs text-slate-500 mt-0.5">Top 5 active subscriptions by monthly MRR</p>
+        </div>
+        {ranked.length === 0 ? (
+          <p className="text-sm text-slate-500">No active MRR to rank.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-wider text-slate-400">
+                <th className="font-medium pb-3 pr-4">Name</th>
+                <th className="font-medium pb-3 pr-4 text-right">MRR</th>
+                <th className="font-medium pb-3 text-right">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ranked.map((row, i) => (
+                <tr key={`${row.name}-${i}`} className="border-t border-slate-100">
+                  <td className="py-3 pr-4 text-slate-900">{row.name}</td>
+                  <td className="py-3 pr-4 text-right tabular-nums font-medium">{fmt(row.mrr)}</td>
+                  <td className="py-3 text-right tabular-nums text-slate-600">{Math.round(row.share * 100)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       {(unused.length > 0 || dupeGroups.length > 0) && (

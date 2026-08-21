@@ -63,7 +63,7 @@ export default function AppShell({
     Subscriptions: 'All your tracked subs',
     Calendar: 'Upcoming charges by month',
     Analytics: 'Spending insights and trends',
-    'What-if': 'Budget, concentration, unused savings, and cashflow',
+    'What-if': 'Stack rank, peak month, next big charge, budget, and cashflow',
     Alerts: 'Smart recommendations',
   };
 

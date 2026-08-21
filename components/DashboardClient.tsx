@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { Calendar } from 'lucide-react';
 import { Subscription, toMonthly, fmt, CATEGORY_COLORS, daysBetween, daysSince, isActiveSub } from '@/lib/utils';
-import { arr, cancelUnusedSavings, duplicateNames, herfindahl, largestCategory, mrr, upcomingCharges } from '@/lib/forecast';
+import { arr, cancelUnusedSavings, collisionDays, duplicateNames, herfindahl, largestCategory, mrr, nextBigCharge, upcomingCharges, weeklyBurn } from '@/lib/forecast';
 
 export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   const monthlyTotal = mrr(subs);
@@ -20,6 +20,9 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   const upcoming = upcomingCharges(subs, 30).slice(0, 5);
   const hhi = herfindahl(subs);
   const largest = largestCategory(subs);
+  const big = nextBigCharge(subs);
+  const burn = weeklyBurn(subs);
+  const collisions = collisionDays(subs);
 
   const pieData = useMemo(() => {
     const map: Record<string, number> = {};
@@ -67,8 +70,19 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
             ? ` · largest category ${largest.name} ${fmt(largest.mrr)} (${Math.round(largest.share * 100)}%)`
             : ''}
         </div>
+        {big && (
+          <div>
+            Next big charge {big.sub.name} {fmt(big.amount)} on {big.date}
+          </div>
+        )}
+        <div>
+          Weekly burn {fmt(burn)} · ARR / 52
+          {collisions.length
+            ? ` · ${collisions.length} collision day${collisions.length === 1 ? '' : 's'} in 30d`
+            : ''}
+        </div>
         <Link href="/what-if" className="hover:text-slate-900 transition">
-          Open what-if · budget, HHI, unused savings, 12-month cashflow →
+          Open what-if · stack rank, cycle mix, collisions, peak month, next big charge, budget, cashflow →
         </Link>
       </div>
 

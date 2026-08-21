@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SubTrack 2.2.0 demo</title>
-  <meta name="description" content="Static SubTrack demo: list, pause, calendar, CSV import/export, budget, HHI, unused savings." />
+  <title>SubTrack 2.4.0 demo</title>
+  <meta name="description" content="Static SubTrack demo: list, pause, calendar, CSV import/export, budget, HHI, stack rank, cycle mix, collisions, peak month, next big charge." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -16,16 +16,21 @@
       <div class="brand">
         <div class="logo" aria-hidden="true"></div>
         <span class="display">SubTrack</span>
-        <span class="badge">DEMO 2.2.0</span>
+        <span class="badge">DEMO 2.4.0</span>
       </div>
       <p class="lede">
-        Static GitHub Pages demo — list, add, pause, month calendar, CSV import/export, budget, HHI.
+        Static GitHub Pages demo — list, add, pause unused, pause top 3, month calendar, CSV import/export, budget, HHI, stack rank, cycle mix, collisions, peak month, next big charge.
         Data stays in this browser (<code>subtrack-demo-v22</code>, migrated from v21). No login, no Stripe.
       </p>
     </header>
 
     <p id="unused-line" class="unused-line"></p>
     <p id="hhi-line" class="unused-line"></p>
+    <p id="peak-line" class="unused-line"></p>
+    <p id="next-big-line" class="unused-line"></p>
+    <p id="burn-line" class="unused-line"></p>
+    <p id="pause-top-line" class="unused-line"></p>
+    <p id="collision-line" class="unused-line"></p>
     <div class="unused-line budget-row">
       <label>Monthly budget
         <input id="budget-input" type="number" min="0" step="0.01" value="0" />
@@ -35,6 +40,26 @@
 
     <section class="stats" id="stats"></section>
 
+    <section class="card stack-card">
+      <div class="card-head">
+        <div>
+          <h2>Stack rank</h2>
+          <p class="muted">Top 5 active subscriptions by monthly MRR</p>
+        </div>
+      </div>
+      <div id="stack-rank"></div>
+    </section>
+
+    <section class="card stack-card">
+      <div class="card-head">
+        <div>
+          <h2>Cycle mix</h2>
+          <p class="muted">Active subscriptions by billing cycle</p>
+        </div>
+      </div>
+      <div id="cycle-mix"></div>
+    </section>
+
     <div class="layout">
       <section class="card">
         <div class="card-head">
@@ -43,6 +68,8 @@
             <p class="muted">Add or pause. Paused rows drop out of MRR and the calendar.</p>
           </div>
           <div class="row-actions">
+            <button type="button" class="btn-ghost" id="btn-pause-unused">Pause unused</button>
+            <button type="button" class="btn-ghost" id="btn-pause-top">Pause top 3</button>
             <button type="button" class="btn-ghost" id="btn-reset">Reset sample</button>
             <button type="button" class="btn-ghost" id="btn-import">Import CSV</button>
             <button type="button" class="btn" id="btn-export">Export CSV</button>

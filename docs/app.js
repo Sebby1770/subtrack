@@ -134,6 +134,143 @@
     return { budget: monthlyBudget, mrr: current, gap: current - monthlyBudget };
   }
 
+  var MONTH_NAMES = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+
+  function upcomingCharges(subs, withinDays, fromISO) {
+    if (withinDays == null) withinDays = 30;
+    var start = (fromISO || utcTodayISO()).slice(0, 10);
+    return chargesInRange(subs, start, addUtcDays(start, withinDays));
+  }
+
+  function cashflowByMonth(subs, year) {
+    var amounts = [];
+    for (var month = 1; month <= 12; month++) {
+      var start = toISODate(year, month, 1);
+      var end = toISODate(year, month, daysInMonth(year, month));
+      var events = chargesInRange(subs, start, end);
+      var sum = 0;
+      for (var i = 0; i < events.length; i++) sum += events[i].amount;
+      amounts.push(sum);
+    }
+    return amounts;
+  }
+
+  function stackRank(subs) {
+    var total = mrr(subs);
+    var rows = [];
+    for (var i = 0; i < subs.length; i++) {
+      if (!isActiveSub(subs[i])) continue;
+      var value = toMonthly(subs[i]);
+      rows.push({
+        name: subs[i].name,
+        mrr: value,
+        share: total === 0 ? 0 : value / total,
+      });
+    }
+    rows.sort(function (a, b) {
+      return b.mrr - a.mrr || a.name.localeCompare(b.name);
+    });
+    return rows;
+  }
+
+  function peakMonth(subs, year) {
+    var months = cashflowByMonth(subs, year);
+    var month = 1;
+    var amount = months[0] || 0;
+    for (var i = 1; i < 12; i++) {
+      if (months[i] > amount) {
+        amount = months[i];
+        month = i + 1;
+      }
+    }
+    return { month: month, amount: amount };
+  }
+
+  function nextBigCharge(subs, withinDays, fromISO) {
+    var upcoming = upcomingCharges(subs, withinDays, fromISO);
+    if (!upcoming.length) return null;
+    var best = upcoming[0];
+    for (var i = 1; i < upcoming.length; i++) {
+      if (upcoming[i].amount > best.amount) best = upcoming[i];
+    }
+    return best;
+  }
+
+  function weeklyBurn(subs) {
+    return (mrr(subs) * 12) / 52;
+  }
+
+  function cycleMix(subs) {
+    var mix = {
+      weekly: { count: 0, mrr: 0 },
+      monthly: { count: 0, mrr: 0 },
+      yearly: { count: 0, mrr: 0 },
+    };
+    for (var i = 0; i < subs.length; i++) {
+      if (!isActiveSub(subs[i])) continue;
+      var cycle = subs[i].cycle;
+      if (cycle !== 'weekly' && cycle !== 'monthly' && cycle !== 'yearly') continue;
+      mix[cycle].count += 1;
+      mix[cycle].mrr += toMonthly(subs[i]);
+    }
+    return mix;
+  }
+
+  function collisionDays(subs, withinDays, fromISO) {
+    var upcoming = upcomingCharges(subs, withinDays, fromISO);
+    var byDate = {};
+    var order = [];
+    for (var i = 0; i < upcoming.length; i++) {
+      var date = upcoming[i].date;
+      if (!byDate[date]) {
+        byDate[date] = [];
+        order.push(date);
+      }
+      byDate[date].push(upcoming[i]);
+    }
+    var rows = [];
+    for (var d = 0; d < order.length; d++) {
+      var events = byDate[order[d]];
+      if (events.length < 2) continue;
+      var amount = 0;
+      var names = [];
+      for (var e = 0; e < events.length; e++) {
+        amount += events[e].amount;
+        names.push(events[e].sub.name);
+      }
+      rows.push({ date: order[d], count: events.length, amount: amount, names: names });
+    }
+    return rows;
+  }
+
+  function pauseTopSavings(subs, n) {
+    if (n == null) n = 3;
+    var take = isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+    var top = stackRank(subs).slice(0, take);
+    var sum = 0;
+    var names = [];
+    for (var i = 0; i < top.length; i++) {
+      names.push(top[i].name);
+      sum += top[i].mrr;
+    }
+    return { names: names, mrr: sum };
+  }
+
+  function rankedActive(subs) {
+    var rows = [];
+    for (var i = 0; i < subs.length; i++) {
+      if (!isActiveSub(subs[i])) continue;
+      rows.push(subs[i]);
+    }
+    rows.sort(function (a, b) {
+      return toMonthly(b) - toMonthly(a) || a.name.localeCompare(b.name);
+    });
+    return rows;
+  }
+
   function nextOccurrence(fromISO, cycle) {
     var p = parseISODate(fromISO);
     if (cycle === 'weekly') return addUtcDays(fromISO, 7);
@@ -407,6 +544,68 @@
     }
     document.getElementById('hhi-line').innerHTML = hhiHtml;
 
+    var year = Number(utcTodayISO().slice(0, 4));
+    var peak = peakMonth(subs, year);
+    document.getElementById('peak-line').innerHTML =
+      'Peak month <strong>' + escapeHtml(MONTH_NAMES[peak.month - 1]) + ' ' + year +
+      '</strong> · <strong>' + escapeHtml(fmt(peak.amount)) + '</strong>';
+
+    var big = nextBigCharge(subs);
+    if (big) {
+      document.getElementById('next-big-line').innerHTML =
+        'Next big charge <strong>' + escapeHtml(big.sub.name) + '</strong> · <strong>' +
+        escapeHtml(fmt(big.amount)) + '</strong> on ' + escapeHtml(big.date);
+    } else {
+      document.getElementById('next-big-line').textContent = 'Next big charge · none in the next 30 days';
+    }
+
+    document.getElementById('burn-line').innerHTML =
+      'Weekly burn <strong>' + escapeHtml(fmt(weeklyBurn(subs))) + '</strong> · ARR / 52';
+
+    var pauseTop = pauseTopSavings(subs, 3);
+    document.getElementById('pause-top-line').innerHTML =
+      'Pause top 3 would save <strong>' + escapeHtml(fmt(pauseTop.mrr)) + '</strong>' +
+      (pauseTop.names.length ? ' · ' + escapeHtml(pauseTop.names.join(', ')) : '');
+
+    var collisions = collisionDays(subs);
+    if (!collisions.length) {
+      document.getElementById('collision-line').textContent = 'No same-day collisions in the next 30 days';
+    } else {
+      document.getElementById('collision-line').innerHTML =
+        collisions.length + ' collision day' + (collisions.length === 1 ? '' : 's') + ' in 30d · ' +
+        collisions.map(function (row) {
+          return escapeHtml(row.date) + ' (' + row.count + ')';
+        }).join(' · ');
+    }
+
+    var mix = cycleMix(subs);
+    document.getElementById('cycle-mix').innerHTML =
+      '<table class="rank-table"><thead><tr>' +
+      '<th>Cycle</th><th class="num">Count</th><th class="num">MRR</th>' +
+      '</tr></thead><tbody>' +
+      ['weekly', 'monthly', 'yearly'].map(function (cycle) {
+        return '<tr><td>' + cycle + '</td>' +
+          '<td class="num">' + mix[cycle].count + '</td>' +
+          '<td class="num">' + escapeHtml(fmt(mix[cycle].mrr)) + '</td></tr>';
+      }).join('') +
+      '</tbody></table>';
+
+    var ranked = stackRank(subs).slice(0, 5);
+    if (!ranked.length) {
+      document.getElementById('stack-rank').innerHTML = '<p class="muted">No active MRR to rank.</p>';
+    } else {
+      document.getElementById('stack-rank').innerHTML =
+        '<table class="rank-table"><thead><tr>' +
+        '<th>Name</th><th class="num">MRR</th><th class="num">Share</th>' +
+        '</tr></thead><tbody>' +
+        ranked.map(function (row) {
+          return '<tr><td>' + escapeHtml(row.name) + '</td>' +
+            '<td class="num">' + escapeHtml(fmt(row.mrr)) + '</td>' +
+            '<td class="num">' + Math.round(row.share * 100) + '%</td></tr>';
+        }).join('') +
+        '</tbody></table>';
+    }
+
     var gapEl = document.getElementById('budget-gap');
     if (state.budget > 0) {
       var gap = budgetGap(subs, state.budget);
@@ -546,6 +745,32 @@
     }].concat(state.subs);
     save(state.subs);
     e.target.reset();
+    render();
+  });
+
+  document.getElementById('btn-pause-unused').addEventListener('click', function () {
+    state.subs = state.subs.map(function (s) {
+      if (!(isActiveSub(s) && daysSince(s.last_used_date) > 30)) return s;
+      var next = Object.assign({}, s);
+      next.status = 'paused';
+      return next;
+    });
+    save(state.subs);
+    render();
+  });
+
+  document.getElementById('btn-pause-top').addEventListener('click', function () {
+    var ids = {};
+    rankedActive(state.subs).slice(0, 3).forEach(function (s) {
+      ids[s.id] = true;
+    });
+    state.subs = state.subs.map(function (s) {
+      if (!ids[s.id]) return s;
+      var next = Object.assign({}, s);
+      next.status = 'paused';
+      return next;
+    });
+    save(state.subs);
     render();
   });
 

@@ -189,6 +189,128 @@ export const cashflowByMonth = (subs: Subscription[], year: number): number[] =>
   return amounts;
 };
 
+export type StackRankRow = { name: string; mrr: number; share: number };
+
+/**
+ * Active subscriptions sorted by monthly MRR desc, then name.
+ * `share` is of total MRR; 0 if total MRR is 0.
+ */
+export const stackRank = (
+  subs: Array<Pick<Subscription, 'name' | 'price' | 'cycle'> & { status?: Subscription['status'] }>
+): StackRankRow[] => {
+  const total = mrr(subs);
+  return subs
+    .filter(isActiveSub)
+    .map((s) => {
+      const value = toMonthly(s);
+      return { name: s.name, mrr: value, share: total === 0 ? 0 : value / total };
+    })
+    .sort((a, b) => b.mrr - a.mrr || a.name.localeCompare(b.name));
+};
+
+export type PeakMonth = { month: number; amount: number };
+
+/**
+ * `{month: 1–12, amount}` of the max `cashflowByMonth` total.
+ * Ties pick the smallest month number.
+ */
+export const peakMonth = (subs: Subscription[], year: number): PeakMonth => {
+  const months = cashflowByMonth(subs, year);
+  let month = 1;
+  let amount = months[0] ?? 0;
+  for (let i = 1; i < months.length; i += 1) {
+    if (months[i] > amount) {
+      amount = months[i];
+      month = i + 1;
+    }
+  }
+  return { month, amount };
+};
+
+/**
+ * Charge with the largest amount in `upcomingCharges`.
+ * Ties: earlier date, then name. Null if none.
+ */
+export const nextBigCharge = (
+  subs: Subscription[],
+  withinDays = 30,
+  fromISO?: string
+): ChargeEvent | null => {
+  const upcoming = upcomingCharges(subs, withinDays, fromISO);
+  if (upcoming.length === 0) return null;
+  return upcoming.reduce((best, ev) => (ev.amount > best.amount ? ev : best));
+};
+
+/** ARR / 52: `mrr * 12 / 52`. */
+export const weeklyBurn = (subs: MoneySub[]): number => (mrr(subs) * 12) / 52;
+
+export type CycleMixRow = { count: number; mrr: number };
+export type CycleMix = { weekly: CycleMixRow; monthly: CycleMixRow; yearly: CycleMixRow };
+
+/** Active subscriptions counted and summed by billing cycle. */
+export const cycleMix = (
+  subs: Array<Pick<Subscription, 'price' | 'cycle'> & { status?: Subscription['status'] }>
+): CycleMix => {
+  const empty = (): CycleMixRow => ({ count: 0, mrr: 0 });
+  const mix: CycleMix = { weekly: empty(), monthly: empty(), yearly: empty() };
+  for (const s of subs) {
+    if (!isActiveSub(s)) continue;
+    if (s.cycle !== 'weekly' && s.cycle !== 'monthly' && s.cycle !== 'yearly') continue;
+    mix[s.cycle].count += 1;
+    mix[s.cycle].mrr += toMonthly(s);
+  }
+  return mix;
+};
+
+export type CollisionDay = { date: string; count: number; amount: number; names: string[] };
+
+/**
+ * Upcoming days (default 30) with two or more active charges.
+ * Sorted by date. Names follow `upcomingCharges` order (date then name).
+ */
+export const collisionDays = (
+  subs: Subscription[],
+  withinDays = 30,
+  fromISO?: string
+): CollisionDay[] => {
+  const upcoming = upcomingCharges(subs, withinDays, fromISO);
+  const byDate = new Map<string, ChargeEvent[]>();
+  for (const ev of upcoming) {
+    const list = byDate.get(ev.date);
+    if (list) list.push(ev);
+    else byDate.set(ev.date, [ev]);
+  }
+  const rows: CollisionDay[] = [];
+  for (const [date, events] of byDate) {
+    if (events.length < 2) continue;
+    rows.push({
+      date,
+      count: events.length,
+      amount: events.reduce((sum, ev) => sum + ev.amount, 0),
+      names: events.map((ev) => ev.sub.name),
+    });
+  }
+  return rows.sort((a, b) => a.date.localeCompare(b.date));
+};
+
+export type PauseTopSavings = { names: string[]; mrr: number };
+
+/**
+ * MRR that would drop if the top `n` stack-rank rows were paused.
+ * `n` is floored; values below 1 yield `{ names: [], mrr: 0 }`.
+ */
+export const pauseTopSavings = (
+  subs: Array<Pick<Subscription, 'name' | 'price' | 'cycle'> & { status?: Subscription['status'] }>,
+  n = 3
+): PauseTopSavings => {
+  const take = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+  const top = stackRank(subs).slice(0, take);
+  return {
+    names: top.map((row) => row.name),
+    mrr: top.reduce((sum, row) => sum + row.mrr, 0),
+  };
+};
+
 /** Sunday-start month grid. `month` is 1-indexed. Empty cells are null. */
 export const monthGrid = (year: number, month: number): (Date | null)[][] => {
   const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();

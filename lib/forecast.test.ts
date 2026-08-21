@@ -6,14 +6,21 @@ import {
   cancelUnusedSavings,
   cashflowByMonth,
   chargesInRange,
+  collisionDays,
+  cycleMix,
   duplicateNames,
   herfindahl,
   largestCategory,
   monthGrid,
   mrr,
+  nextBigCharge,
   nextOccurrence,
+  pauseTopSavings,
+  peakMonth,
+  stackRank,
   toYearly,
   upcomingCharges,
+  weeklyBurn,
 } from './forecast';
 import { Subscription, toMonthly } from './utils';
 
@@ -266,6 +273,133 @@ describe('cashflowByMonth', () => {
       next_charge_date: '2025-12-10',
     });
     expect(cashflowByMonth([s], 2026).every((n) => n === 8)).toBe(true);
+  });
+});
+
+describe('stackRank / peakMonth / nextBigCharge', () => {
+  it('stackRank shares for three monthly 5, 10, 15 are 0.5, 1/3, 1/6', () => {
+    const rank = stackRank([
+      sub({ name: 'Small', price: 5, cycle: 'monthly' }),
+      sub({ name: 'Mid', price: 10, cycle: 'monthly' }),
+      sub({ name: 'Large', price: 15, cycle: 'monthly' }),
+    ]);
+    expect(rank.map((r) => r.mrr)).toEqual([15, 10, 5]);
+    expect(rank.map((r) => r.share)).toEqual([0.5, 1 / 3, 1 / 6]);
+    expect(rank.map((r) => r.name)).toEqual(['Large', 'Mid', 'Small']);
+  });
+
+  it('stackRank excludes paused and breaks MRR ties by name', () => {
+    const rank = stackRank([
+      sub({ name: 'Zeta', price: 10, cycle: 'monthly' }),
+      sub({ name: 'Huge', price: 99, cycle: 'monthly', status: 'paused' }),
+      sub({ name: 'Alpha', price: 10, cycle: 'monthly' }),
+    ]);
+    expect(rank.map((r) => r.name)).toEqual(['Alpha', 'Zeta']);
+    expect(rank[0].share).toBe(0.5);
+  });
+
+  it('stackRank share is 0 when total MRR is 0', () => {
+    expect(stackRank([sub({ name: 'Paused', price: 10, cycle: 'monthly', status: 'paused' })])).toEqual([]);
+    expect(stackRank([sub({ name: 'Free', price: 0, cycle: 'monthly' })])).toEqual([
+      { name: 'Free', mrr: 0, share: 0 },
+    ]);
+  });
+
+  it('peakMonth for a year with one Jan charge 20 is month 1 amount 20', () => {
+    const s = sub({
+      name: 'Once',
+      price: 20,
+      cycle: 'yearly',
+      next_charge_date: '2026-01-15',
+    });
+    expect(peakMonth([s], 2026)).toEqual({ month: 1, amount: 20 });
+  });
+
+  it('peakMonth ties pick the smallest month number', () => {
+    const jan = sub({ name: 'Jan', price: 20, cycle: 'yearly', next_charge_date: '2026-01-10' });
+    const mar = sub({ name: 'Mar', price: 20, cycle: 'yearly', next_charge_date: '2026-03-10' });
+    expect(peakMonth([jan, mar], 2026)).toEqual({ month: 1, amount: 20 });
+    expect(peakMonth([], 2026)).toEqual({ month: 1, amount: 0 });
+  });
+
+  it('nextBigCharge picks max amount, then earlier date, then name', () => {
+    const small = sub({ name: 'Small', price: 5, cycle: 'monthly', next_charge_date: '2026-08-22' });
+    const late = sub({ name: 'Late', price: 20, cycle: 'monthly', next_charge_date: '2026-09-01' });
+    const beta = sub({ name: 'Beta', price: 20, cycle: 'monthly', next_charge_date: '2026-08-22' });
+    const alpha = sub({ name: 'Alpha', price: 20, cycle: 'monthly', next_charge_date: '2026-08-22' });
+    const picked = nextBigCharge([small, late, beta, alpha], 30, '2026-08-21');
+    expect(picked?.amount).toBe(20);
+    expect(picked?.date).toBe('2026-08-22');
+    expect(picked?.sub.name).toBe('Alpha');
+  });
+
+  it('nextBigCharge returns null when none', () => {
+    expect(nextBigCharge([], 30, '2026-08-21')).toBeNull();
+    const paused = sub({
+      name: 'Paused',
+      price: 50,
+      cycle: 'monthly',
+      status: 'paused',
+      next_charge_date: '2026-08-22',
+    });
+    expect(nextBigCharge([paused], 30, '2026-08-21')).toBeNull();
+  });
+});
+
+describe('weeklyBurn / cycleMix / collisionDays / pauseTopSavings', () => {
+  it('weeklyBurn is mrr * 12 / 52', () => {
+    const subs = [
+      sub({ name: 'A', price: 10, cycle: 'monthly' }),
+      sub({ name: 'B', price: 20, cycle: 'monthly' }),
+    ];
+    expect(weeklyBurn(subs)).toBe((30 * 12) / 52);
+    expect(weeklyBurn([])).toBe(0);
+    expect(weeklyBurn([sub({ name: 'Paused', price: 99, cycle: 'monthly', status: 'paused' })])).toBe(0);
+  });
+
+  it('cycleMix counts active rows and sums monthly MRR', () => {
+    const mix = cycleMix([
+      sub({ name: 'Week', price: 2, cycle: 'weekly' }),
+      sub({ name: 'Month', price: 10, cycle: 'monthly' }),
+      sub({ name: 'Year', price: 120, cycle: 'yearly' }),
+      sub({ name: 'Idle', price: 50, cycle: 'monthly', status: 'paused' }),
+    ]);
+    expect(mix.weekly).toEqual({ count: 1, mrr: 2 * 4.33 });
+    expect(mix.monthly).toEqual({ count: 1, mrr: 10 });
+    expect(mix.yearly).toEqual({ count: 1, mrr: 10 });
+    expect(cycleMix([])).toEqual({
+      weekly: { count: 0, mrr: 0 },
+      monthly: { count: 0, mrr: 0 },
+      yearly: { count: 0, mrr: 0 },
+    });
+  });
+
+  it('collisionDays lists dates with two or more charges', () => {
+    const a = sub({ name: 'Alpha', price: 5, cycle: 'monthly', next_charge_date: '2026-08-22' });
+    const b = sub({ name: 'Beta', price: 7, cycle: 'monthly', next_charge_date: '2026-08-22' });
+    const c = sub({ name: 'Solo', price: 9, cycle: 'monthly', next_charge_date: '2026-08-23' });
+    const collisions = collisionDays([a, b, c], 30, '2026-08-21');
+    expect(collisions).toHaveLength(1);
+    expect(collisions[0].date).toBe('2026-08-22');
+    expect(collisions[0].count).toBe(2);
+    expect(collisions[0].amount).toBe(12);
+    expect(collisions[0].names).toEqual(['Alpha', 'Beta']);
+    expect(collisionDays([c], 30, '2026-08-21')).toEqual([]);
+    expect(collisionDays([], 30, '2026-08-21')).toEqual([]);
+  });
+
+  it('pauseTopSavings takes the top n stack-rank rows', () => {
+    const subs = [
+      sub({ name: 'Small', price: 5, cycle: 'monthly' }),
+      sub({ name: 'Mid', price: 10, cycle: 'monthly' }),
+      sub({ name: 'Large', price: 15, cycle: 'monthly' }),
+      sub({ name: 'Paused', price: 99, cycle: 'monthly', status: 'paused' }),
+    ];
+    expect(pauseTopSavings(subs, 2)).toEqual({ names: ['Large', 'Mid'], mrr: 25 });
+    expect(pauseTopSavings(subs, 0)).toEqual({ names: [], mrr: 0 });
+    expect(pauseTopSavings(subs, -2)).toEqual({ names: [], mrr: 0 });
+    expect(pauseTopSavings(subs, 1.9).names).toEqual(['Large']);
+    expect(pauseTopSavings([], 3)).toEqual({ names: [], mrr: 0 });
   });
 });
 
