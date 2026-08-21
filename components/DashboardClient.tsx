@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { Calendar } from 'lucide-react';
 import { Subscription, toMonthly, fmt, CATEGORY_COLORS, daysBetween, daysSince, isActiveSub } from '@/lib/utils';
-import { arr, cancelUnusedSavings, collisionDays, duplicateNames, herfindahl, largestCategory, mrr, nextBigCharge, upcomingCharges, weeklyBurn } from '@/lib/forecast';
+import { arr, cancelUnusedSavings, collisionDays, duplicateNames, herfindahl, largestCategory, mrr, nextBigCharge, pausedMrr, quietestMonth, upcomingCharges, upcomingTotal, weeklyBurn } from '@/lib/forecast';
 
 export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   const monthlyTotal = mrr(subs);
@@ -23,6 +23,9 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   const big = nextBigCharge(subs);
   const burn = weeklyBurn(subs);
   const collisions = collisionDays(subs);
+  const upcomingSum = upcomingTotal(subs);
+  const quiet = quietestMonth(subs, new Date().getUTCFullYear());
+  const pausedLift = pausedMrr(subs);
 
   const pieData = useMemo(() => {
     const map: Record<string, number> = {};
@@ -81,8 +84,13 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
             ? ` · ${collisions.length} collision day${collisions.length === 1 ? '' : 's'} in 30d`
             : ''}
         </div>
+        <div>
+          Next 30 days {fmt(upcomingSum)}
+          {pausedLift > 0 ? ` · resume paused ${fmt(pausedLift)}` : ''}
+          {` · quietest month ${quiet.month}/${new Date().getUTCFullYear()} ${fmt(quiet.amount)}`}
+        </div>
         <Link href="/what-if" className="hover:text-slate-900 transition">
-          Open what-if · stack rank, cycle mix, collisions, peak month, next big charge, budget, cashflow →
+          Open what-if · stack rank, category rank, cycle mix, collisions, peak and quietest months →
         </Link>
       </div>
 

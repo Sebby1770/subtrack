@@ -259,6 +259,61 @@
     return { names: names, mrr: sum };
   }
 
+  function quietestMonth(subs, year) {
+    var months = cashflowByMonth(subs, year);
+    var month = 1;
+    var amount = months[0] || 0;
+    for (var i = 1; i < 12; i++) {
+      if (months[i] < amount) {
+        amount = months[i];
+        month = i + 1;
+      }
+    }
+    return { month: month, amount: amount };
+  }
+
+  function pausedMrr(subs) {
+    var sum = 0;
+    for (var i = 0; i < subs.length; i++) {
+      if (subs[i].status !== 'paused') continue;
+      sum += toMonthly(Object.assign({}, subs[i], { status: 'active' }));
+    }
+    return sum;
+  }
+
+  function categoryRank(subs) {
+    var total = mrr(subs);
+    var byCat = {};
+    var order = [];
+    for (var i = 0; i < subs.length; i++) {
+      if (!isActiveSub(subs[i])) continue;
+      var name = subs[i].category || 'Other';
+      if (!byCat[name]) {
+        byCat[name] = { mrr: 0, count: 0 };
+        order.push(name);
+      }
+      byCat[name].mrr += toMonthly(subs[i]);
+      byCat[name].count += 1;
+    }
+    return order.map(function (name) {
+      return {
+        name: name,
+        mrr: byCat[name].mrr,
+        share: total === 0 ? 0 : byCat[name].mrr / total,
+        count: byCat[name].count,
+      };
+    }).sort(function (a, b) {
+      return b.mrr - a.mrr || a.name.localeCompare(b.name);
+    });
+  }
+
+  function upcomingTotal(subs, withinDays, fromISO) {
+    var upcoming = upcomingCharges(subs, withinDays, fromISO);
+    var sum = 0;
+    for (var i = 0; i < upcoming.length; i++) sum += upcoming[i].amount;
+    return sum;
+  }
+
   function rankedActive(subs) {
     var rows = [];
     for (var i = 0; i < subs.length; i++) {
@@ -578,6 +633,17 @@
         }).join(' · ');
     }
 
+    var quiet = quietestMonth(subs, year);
+    document.getElementById('quiet-line').innerHTML =
+      'Quietest month <strong>' + escapeHtml(MONTH_NAMES[quiet.month - 1]) + ' ' + year +
+      '</strong> · <strong>' + escapeHtml(fmt(quiet.amount)) + '</strong>';
+
+    document.getElementById('paused-line').innerHTML =
+      'Resume paused would add <strong>' + escapeHtml(fmt(pausedMrr(subs))) + '</strong>';
+
+    document.getElementById('upcoming-line').innerHTML =
+      'Next 30 days total <strong>' + escapeHtml(fmt(upcomingTotal(subs))) + '</strong>';
+
     var mix = cycleMix(subs);
     document.getElementById('cycle-mix').innerHTML =
       '<table class="rank-table"><thead><tr>' +
@@ -589,6 +655,23 @@
           '<td class="num">' + escapeHtml(fmt(mix[cycle].mrr)) + '</td></tr>';
       }).join('') +
       '</tbody></table>';
+
+    var cats = categoryRank(subs);
+    if (!cats.length) {
+      document.getElementById('category-rank').innerHTML = '<p class="muted">No active categories to rank.</p>';
+    } else {
+      document.getElementById('category-rank').innerHTML =
+        '<table class="rank-table"><thead><tr>' +
+        '<th>Category</th><th class="num">Count</th><th class="num">MRR</th><th class="num">Share</th>' +
+        '</tr></thead><tbody>' +
+        cats.map(function (row) {
+          return '<tr><td>' + escapeHtml(row.name) + '</td>' +
+            '<td class="num">' + row.count + '</td>' +
+            '<td class="num">' + escapeHtml(fmt(row.mrr)) + '</td>' +
+            '<td class="num">' + Math.round(row.share * 100) + '%</td></tr>';
+        }).join('') +
+        '</tbody></table>';
+    }
 
     var ranked = stackRank(subs).slice(0, 5);
     if (!ranked.length) {
@@ -768,6 +851,17 @@
       if (!ids[s.id]) return s;
       var next = Object.assign({}, s);
       next.status = 'paused';
+      return next;
+    });
+    save(state.subs);
+    render();
+  });
+
+  document.getElementById('btn-resume-paused').addEventListener('click', function () {
+    state.subs = state.subs.map(function (s) {
+      if (s.status !== 'paused') return s;
+      var next = Object.assign({}, s);
+      next.status = 'active';
       return next;
     });
     save(state.subs);

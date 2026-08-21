@@ -5,6 +5,7 @@ import {
   budgetGap,
   cancelUnusedSavings,
   cashflowByMonth,
+  categoryRank,
   collisionDays,
   cycleMix,
   duplicateNames,
@@ -12,8 +13,11 @@ import {
   largestCategory,
   nextBigCharge,
   pauseTopSavings,
+  pausedMrr,
   peakMonth,
+  quietestMonth,
   stackRank,
+  upcomingTotal,
   weeklyBurn,
 } from '@/lib/forecast';
 import { Subscription, daysSince, fmt, isActiveSub, toMonthly } from '@/lib/utils';
@@ -53,12 +57,16 @@ export default function WhatIfClient({ subs }: { subs: Subscription[] }) {
   const mix = useMemo(() => cycleMix(subs), [subs]);
   const collisions = useMemo(() => collisionDays(subs), [subs]);
   const pauseTop = useMemo(() => pauseTopSavings(subs, 3), [subs]);
+  const quiet = useMemo(() => quietestMonth(subs, year), [subs, year]);
+  const paused = useMemo(() => pausedMrr(subs), [subs]);
+  const cats = useMemo(() => categoryRank(subs), [subs]);
+  const upcomingSum = useMemo(() => upcomingTotal(subs), [subs]);
 
   if (subs.length === 0) {
     return (
       <div className="card p-12 text-center">
         <h3 className="display text-2xl font-medium mb-2">Nothing to model yet</h3>
-        <p className="text-slate-500">Add a subscription to see stack rank, cycle mix, collisions, peak month, next big charge, budget, and cashflow.</p>
+        <p className="text-slate-500">Add a subscription to see stack rank, cycle mix, collisions, peak and quietest months, next big charge, budget, and cashflow.</p>
       </div>
     );
   }
@@ -145,6 +153,13 @@ export default function WhatIfClient({ subs }: { subs: Subscription[] }) {
           · <span className="tabular-nums font-medium text-slate-900">{fmt(peak.amount)}</span>
         </div>
         <div>
+          Quietest month{' '}
+          <span className="font-medium text-slate-900">
+            {MONTHS[quiet.month - 1]} {year}
+          </span>{' '}
+          · <span className="tabular-nums font-medium text-slate-900">{fmt(quiet.amount)}</span>
+        </div>
+        <div>
           {big ? (
             <>
               Next big charge{' '}
@@ -163,6 +178,44 @@ export default function WhatIfClient({ subs }: { subs: Subscription[] }) {
           <span className="tabular-nums font-medium text-slate-900">{fmt(pauseTop.mrr)}</span>
           {pauseTop.names.length ? ` · ${pauseTop.names.join(', ')}` : ''}
         </div>
+        <div>
+          Resume paused would add{' '}
+          <span className="tabular-nums font-medium text-slate-900">{fmt(paused)}</span>
+        </div>
+        <div>
+          Next 30 days total <span className="tabular-nums font-medium text-slate-900">{fmt(upcomingSum)}</span>
+        </div>
+      </div>
+
+      <div className="card p-6 overflow-x-auto">
+        <div className="mb-5">
+          <h3 className="font-semibold text-slate-900">Category rank</h3>
+          <p className="text-xs text-slate-500 mt-0.5">Active MRR by category</p>
+        </div>
+        {cats.length === 0 ? (
+          <p className="text-sm text-slate-500">No active categories to rank.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-wider text-slate-400">
+                <th className="font-medium pb-3 pr-4">Category</th>
+                <th className="font-medium pb-3 pr-4 text-right">Count</th>
+                <th className="font-medium pb-3 pr-4 text-right">MRR</th>
+                <th className="font-medium pb-3 text-right">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cats.map((row) => (
+                <tr key={row.name} className="border-t border-slate-100">
+                  <td className="py-3 pr-4 text-slate-900">{row.name}</td>
+                  <td className="py-3 pr-4 text-right tabular-nums">{row.count}</td>
+                  <td className="py-3 pr-4 text-right tabular-nums font-medium">{fmt(row.mrr)}</td>
+                  <td className="py-3 text-right tabular-nums text-slate-600">{Math.round(row.share * 100)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       <div className="card p-6 overflow-x-auto">

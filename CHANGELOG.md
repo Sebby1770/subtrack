@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.0] — 2026-08-21
+
+### Added
+- Forecast engines in `lib/forecast.ts`: `quietestMonth` (min `cashflowByMonth`; ties pick the smallest month), `pausedMrr` (paused rows priced as if active; canceled is 0), `categoryRank` (`{name, mrr, share, count}[]` of active categories, MRR desc then name), `upcomingTotal` (sum of `upcomingCharges`).
+- What-if page: quietest month, resume-paused lift, 30-day total, category-rank table.
+- Dashboard: 30-day total, quietest month, resume-paused lift.
+- GitHub Pages demo (`docs/`): category rank, quietest month, paused MRR, 30-day total, and a **Resume paused** button. Storage key remains `subtrack-demo-v22`. Live: https://sebby1770.github.io/subtrack/
+
 ## [2.4.0] — 2026-08-21
 
 ### Added

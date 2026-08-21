@@ -311,6 +311,65 @@ export const pauseTopSavings = (
   };
 };
 
+/**
+ * `{month: 1–12, amount}` of the min `cashflowByMonth` total.
+ * Ties pick the smallest month number.
+ */
+export const quietestMonth = (subs: Subscription[], year: number): PeakMonth => {
+  const months = cashflowByMonth(subs, year);
+  let month = 1;
+  let amount = months[0] ?? 0;
+  for (let i = 1; i < months.length; i += 1) {
+    if (months[i] < amount) {
+      amount = months[i];
+      month = i + 1;
+    }
+  }
+  return { month, amount };
+};
+
+/** Monthly value of paused rows as if they were active. Canceled is 0. */
+export const pausedMrr = (
+  subs: Array<Pick<Subscription, 'price' | 'cycle'> & { status?: Subscription['status'] }>
+): number =>
+  subs
+    .filter((s) => s.status === 'paused')
+    .reduce((sum, s) => sum + toMonthly({ ...s, status: 'active' }), 0);
+
+export type CategoryRankRow = { name: string; mrr: number; share: number; count: number };
+
+/**
+ * Active categories by monthly MRR desc, then name.
+ * `share` is of total MRR; 0 if total MRR is 0. Count includes $0 active rows.
+ */
+export const categoryRank = (subs: CategorizedSub[]): CategoryRankRow[] => {
+  const total = mrr(subs);
+  const byCat = new Map<string, { mrr: number; count: number }>();
+  for (const s of subs) {
+    if (!isActiveSub(s)) continue;
+    const name = s.category || 'Other';
+    const cur = byCat.get(name) ?? { mrr: 0, count: 0 };
+    cur.mrr += toMonthly(s);
+    cur.count += 1;
+    byCat.set(name, cur);
+  }
+  return [...byCat.entries()]
+    .map(([name, row]) => ({
+      name,
+      mrr: row.mrr,
+      share: total === 0 ? 0 : row.mrr / total,
+      count: row.count,
+    }))
+    .sort((a, b) => b.mrr - a.mrr || a.name.localeCompare(b.name));
+};
+
+/** Sum of `upcomingCharges` amounts. */
+export const upcomingTotal = (
+  subs: Subscription[],
+  withinDays = 30,
+  fromISO?: string
+): number => upcomingCharges(subs, withinDays, fromISO).reduce((sum, ev) => sum + ev.amount, 0);
+
 /** Sunday-start month grid. `month` is 1-indexed. Empty cells are null. */
 export const monthGrid = (year: number, month: number): (Date | null)[][] => {
   const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();

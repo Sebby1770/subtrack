@@ -7,9 +7,9 @@ A production-ready SaaS for tracking and managing subscriptions. Built with Next
 **Live features:**
 - Email/password auth via Supabase
 - Per-user subscription tracking with row-level security
-- Dashboard with MRR, yearly / ARR, weekly burn, upcoming charges, next big charge, collision-day count, category breakdown, HHI, and largest category
+- Dashboard with MRR, yearly / ARR, weekly burn, upcoming charges, next big charge, 30-day total, collision-day count, quietest month, resume-paused lift, category breakdown, HHI, and largest category
 - Cancel-unused savings (MRR of active subs idle 30+ days) and duplicate name count
-- What-if page: stack rank (top 5), cycle mix, charge collisions, pause-top-3 savings, weekly burn, peak month, next big charge, monthly budget (over/under), HHI, largest category, unused savings, duplicate names, 12-month UTC cashflow table
+- What-if page: stack rank (top 5), category rank, cycle mix, charge collisions, pause-top-3 savings, resume-paused lift, weekly burn, peak and quietest months, next big charge, 30-day total, monthly budget (over/under), HHI, largest category, unused savings, duplicate names, 12-month UTC cashflow table
 - Calendar month view of charges (prev/next month)
 - CSV import and export of subscriptions
 - Spending analytics (trend chart, category bars)
@@ -19,7 +19,7 @@ A production-ready SaaS for tracking and managing subscriptions. Built with Next
 - $5/mo Pro tier via Stripe Checkout, gated AI features
 - Mobile responsive
 - Pure money/calendar/CSV engines with Vitest (`npm test`) — no live Stripe or Supabase required
-- Static GitHub Pages demo (`docs/`) — list, add/pause, pause unused, pause top 3, calendar, CSV import/export, budget, HHI, stack rank, cycle mix, collisions, peak month, next big charge, unused savings, duplicate names
+- Static GitHub Pages demo (`docs/`) — list, add/pause, pause unused, pause top 3, resume paused, calendar, CSV import/export, budget, HHI, stack rank, category rank, cycle mix, collisions, peak and quietest months, next big charge, unused savings, duplicate names
 
 ---
 
@@ -85,13 +85,13 @@ npm test
 
 Monthly `nextOccurrence` clamps to the last day of the target month (for example `2026-01-31` → `2026-02-28`) and then walks from that clamped date.
 
-`cancelUnusedSavings` uses `daysSince(last_used_date)` and only counts active subscriptions. `duplicateNames` groups on lowercase name. `cashflowByMonth(subs, year)` sums `chargesInRange` for each UTC calendar month. `herfindahl` is the sum of squared category shares of active MRR (0 if MRR is 0). `largestCategory` returns `{name, mrr, share}` or null. `budgetGap(subs, monthlyBudget)` returns `{budget, mrr, gap}` with `gap = mrr - budget` (positive means over budget). `stackRank` ranks active subs by monthly MRR desc then name (`share` of total MRR is 0 if MRR is 0). `peakMonth(subs, year)` is `{month, amount}` of the max `cashflowByMonth` total (ties: smallest month). `nextBigCharge` is the largest upcoming charge within N days (ties: earlier date then name; null if none). `weeklyBurn` is `mrr * 12 / 52`. `cycleMix` counts active subs and MRR by weekly/monthly/yearly. `collisionDays` lists upcoming dates with two or more charges. `pauseTopSavings(subs, n)` is the MRR of the top `n` stack-rank rows (`n` floored; below 1 is empty).
+`cancelUnusedSavings` uses `daysSince(last_used_date)` and only counts active subscriptions. `duplicateNames` groups on lowercase name. `cashflowByMonth(subs, year)` sums `chargesInRange` for each UTC calendar month. `herfindahl` is the sum of squared category shares of active MRR (0 if MRR is 0). `largestCategory` returns `{name, mrr, share}` or null. `budgetGap(subs, monthlyBudget)` returns `{budget, mrr, gap}` with `gap = mrr - budget` (positive means over budget). `stackRank` ranks active subs by monthly MRR desc then name (`share` of total MRR is 0 if MRR is 0). `peakMonth(subs, year)` is `{month, amount}` of the max `cashflowByMonth` total (ties: smallest month). `nextBigCharge` is the largest upcoming charge within N days (ties: earlier date then name; null if none). `weeklyBurn` is `mrr * 12 / 52`. `cycleMix` counts active subs and MRR by weekly/monthly/yearly. `collisionDays` lists upcoming dates with two or more charges. `pauseTopSavings(subs, n)` is the MRR of the top `n` stack-rank rows (`n` floored; below 1 is empty). `quietestMonth` is `{month, amount}` of the min `cashflowByMonth` total (ties: smallest month). `pausedMrr` prices paused rows as if they were active. `categoryRank` ranks active categories by MRR desc then name. `upcomingTotal` sums `upcomingCharges`.
 
 ### 5. GitHub Pages demo
 
 The Next app is **not** statically exported. A playable demo lives in `docs/` and is meant to be served from **GitHub Pages → Deploy from a branch → `main` / `docs`**.
 
-Open https://sebby1770.github.io/subtrack/ (or `docs/index.html` locally). Eight sample subscriptions seed `localStorage` key `subtrack-demo-v22`. Existing `subtrack-demo-v21` data is migrated on first load. The demo includes stack rank (top 5), cycle mix, collisions, weekly burn, peak month, next big charge, a **Pause unused** button (pauses active subs idle 30+ days), a **Pause top 3** button, a monthly budget input, HHI readout, and CSV import (`name,price,cycle`).
+Open https://sebby1770.github.io/subtrack/ (or `docs/index.html` locally). Eight sample subscriptions seed `localStorage` key `subtrack-demo-v22`. Existing `subtrack-demo-v21` data is migrated on first load. The demo includes stack rank (top 5), category rank, cycle mix, collisions, weekly burn, peak and quietest months, next big charge, a **Pause unused** button, a **Pause top 3** button, a **Resume paused** button, a monthly budget input, HHI readout, and CSV import (`name,price,cycle`).
 
 ### 6. Run locally
 
@@ -161,7 +161,7 @@ lib/
   supabase/server.ts      ← server + service-role clients
   stripe.ts
   utils.ts                ← types, formatters, auto-categorization
-  forecast.ts             ← MRR/ARR, weeklyBurn, cycleMix, collisionDays, pauseTopSavings, stackRank, peakMonth, nextBigCharge, herfindahl, largestCategory, budgetGap, cancelUnusedSavings, duplicateNames, cashflowByMonth, nextOccurrence, charges, month grid
+  forecast.ts             ← MRR/ARR, weeklyBurn, cycleMix, collisionDays, pauseTopSavings, quietestMonth, pausedMrr, categoryRank, upcomingTotal, stackRank, peakMonth, nextBigCharge, herfindahl, largestCategory, budgetGap, cancelUnusedSavings, duplicateNames, cashflowByMonth, nextOccurrence, charges, month grid
   csv.ts                  ← csvEscape, import / export
   forecast.test.ts
   csv.test.ts

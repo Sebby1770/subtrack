@@ -16,11 +16,15 @@ import {
   nextBigCharge,
   nextOccurrence,
   pauseTopSavings,
+  pausedMrr,
   peakMonth,
+  quietestMonth,
   stackRank,
   toYearly,
   upcomingCharges,
+  upcomingTotal,
   weeklyBurn,
+  categoryRank,
 } from './forecast';
 import { Subscription, toMonthly } from './utils';
 
@@ -400,6 +404,50 @@ describe('weeklyBurn / cycleMix / collisionDays / pauseTopSavings', () => {
     expect(pauseTopSavings(subs, -2)).toEqual({ names: [], mrr: 0 });
     expect(pauseTopSavings(subs, 1.9).names).toEqual(['Large']);
     expect(pauseTopSavings([], 3)).toEqual({ names: [], mrr: 0 });
+  });
+});
+
+describe('quietestMonth / pausedMrr / categoryRank / upcomingTotal', () => {
+  it('quietestMonth picks the min cashflow month, smallest number on ties', () => {
+    const jan = sub({ name: 'Jan', price: 20, cycle: 'yearly', next_charge_date: '2026-01-10' });
+    const mar = sub({ name: 'Mar', price: 5, cycle: 'yearly', next_charge_date: '2026-03-10' });
+    expect(quietestMonth([jan, mar], 2026)).toEqual({ month: 2, amount: 0 });
+    expect(quietestMonth([], 2026)).toEqual({ month: 1, amount: 0 });
+    const even = sub({ name: 'Even', price: 8, cycle: 'monthly', next_charge_date: '2026-01-01' });
+    expect(quietestMonth([even], 2026).month).toBe(1);
+  });
+
+  it('pausedMrr treats paused as active monthly and ignores canceled', () => {
+    expect(
+      pausedMrr([
+        sub({ name: 'Live', price: 10, cycle: 'monthly' }),
+        sub({ name: 'Hold', price: 24, cycle: 'yearly', status: 'paused' }),
+        sub({ name: 'Gone', price: 99, cycle: 'monthly', status: 'canceled' }),
+      ])
+    ).toBe(2);
+    expect(pausedMrr([])).toBe(0);
+  });
+
+  it('categoryRank shares and counts active rows', () => {
+    const rank = categoryRank([
+      sub({ name: 'A', price: 10, cycle: 'monthly', category: 'Music' }),
+      sub({ name: 'B', price: 30, cycle: 'monthly', category: 'AI' }),
+      sub({ name: 'C', price: 10, cycle: 'monthly', category: 'Music' }),
+      sub({ name: 'D', price: 50, cycle: 'monthly', category: 'AI', status: 'paused' }),
+    ]);
+    expect(rank.map((r) => r.name)).toEqual(['AI', 'Music']);
+    expect(rank[0]).toEqual({ name: 'AI', mrr: 30, share: 30 / 50, count: 1 });
+    expect(rank[1]).toEqual({ name: 'Music', mrr: 20, share: 20 / 50, count: 2 });
+    expect(categoryRank([sub({ name: 'Free', price: 0, cycle: 'monthly', category: 'Other' })])).toEqual([
+      { name: 'Other', mrr: 0, share: 0, count: 1 },
+    ]);
+  });
+
+  it('upcomingTotal sums upcomingCharges', () => {
+    const a = sub({ name: 'A', price: 5, cycle: 'monthly', next_charge_date: '2026-08-22' });
+    const b = sub({ name: 'B', price: 7, cycle: 'monthly', next_charge_date: '2026-08-22' });
+    expect(upcomingTotal([a, b], 30, '2026-08-21')).toBe(12);
+    expect(upcomingTotal([], 30, '2026-08-21')).toBe(0);
   });
 });
 

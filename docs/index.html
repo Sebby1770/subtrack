@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SubTrack 2.4.0 demo</title>
-  <meta name="description" content="Static SubTrack demo: list, pause, calendar, CSV import/export, budget, HHI, stack rank, cycle mix, collisions, peak month, next big charge." />
+  <title>SubTrack 2.5.0 demo</title>
+  <meta name="description" content="Static SubTrack demo: list, pause, calendar, CSV import/export, budget, HHI, stack rank, category rank, cycle mix, collisions, peak and quietest months, next big charge." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -16,10 +16,10 @@
       <div class="brand">
         <div class="logo" aria-hidden="true"></div>
         <span class="display">SubTrack</span>
-        <span class="badge">DEMO 2.4.0</span>
+        <span class="badge">DEMO 2.5.0</span>
       </div>
       <p class="lede">
-        Static GitHub Pages demo — list, add, pause unused, pause top 3, month calendar, CSV import/export, budget, HHI, stack rank, cycle mix, collisions, peak month, next big charge.
+        Static GitHub Pages demo — list, add, pause unused, pause top 3, resume paused, month calendar, CSV import/export, budget, HHI, stack rank, category rank, cycle mix, collisions, peak and quietest months, next big charge.
         Data stays in this browser (<code>subtrack-demo-v22</code>, migrated from v21). No login, no Stripe.
       </p>
     </header>
@@ -31,6 +31,9 @@
     <p id="burn-line" class="unused-line"></p>
     <p id="pause-top-line" class="unused-line"></p>
     <p id="collision-line" class="unused-line"></p>
+    <p id="quiet-line" class="unused-line"></p>
+    <p id="paused-line" class="unused-line"></p>
+    <p id="upcoming-line" class="unused-line"></p>
     <div class="unused-line budget-row">
       <label>Monthly budget
         <input id="budget-input" type="number" min="0" step="0.01" value="0" />
@@ -60,6 +63,16 @@
       <div id="cycle-mix"></div>
     </section>
 
+    <section class="card stack-card">
+      <div class="card-head">
+        <div>
+          <h2>Category rank</h2>
+          <p class="muted">Active MRR by category</p>
+        </div>
+      </div>
+      <div id="category-rank"></div>
+    </section>
+
     <div class="layout">
       <section class="card">
         <div class="card-head">
@@ -70,6 +83,7 @@
           <div class="row-actions">
             <button type="button" class="btn-ghost" id="btn-pause-unused">Pause unused</button>
             <button type="button" class="btn-ghost" id="btn-pause-top">Pause top 3</button>
+            <button type="button" class="btn-ghost" id="btn-resume-paused">Resume paused</button>
             <button type="button" class="btn-ghost" id="btn-reset">Reset sample</button>
             <button type="button" class="btn-ghost" id="btn-import">Import CSV</button>
             <button type="button" class="btn" id="btn-export">Export CSV</button>
