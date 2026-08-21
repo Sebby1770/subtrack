@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.1.0] — 2026-08-21
+
+### Added
+- Forecast engines in `lib/forecast.ts`: `cancelUnusedSavings` (MRR of active subs idle longer than N days, default 30), `duplicateNames` (case-insensitive name groups with length > 1), `cashflowByMonth` (12 UTC calendar-month totals via `chargesInRange`, active only).
+- What-if page (`/what-if`) with cancel-unused savings, duplicate name count, and a 12-month cashflow table for the current UTC year. Linked from the app shell and dashboard.
+- Dashboard cards for unused-cancel savings and duplicate name count.
+- Static GitHub Pages demo in `docs/` (`index.html`, `styles.css`, `app.js`, `.nojekyll`): list, add/pause, month calendar, CSV export, unused savings, duplicate names. Sample data in `localStorage` key `subtrack-demo-v21`. Live: https://sebby1770.github.io/subtrack/
+
+### Notes
+- The SaaS app remains Next.js (not a static export). Pages hosts only the `docs/` demo from `main`.
+
 ## [2.0.0] — 2026-08-21
 
 ### Added

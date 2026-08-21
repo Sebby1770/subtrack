@@ -2,10 +2,14 @@
 
 A production-ready SaaS for tracking and managing subscriptions. Built with Next.js 14 (App Router), Supabase (auth + DB), Stripe (payments), Tailwind CSS, and Recharts.
 
+**Live demo (GitHub Pages, no login):** https://sebby1770.github.io/subtrack/
+
 **Live features:**
 - Email/password auth via Supabase
 - Per-user subscription tracking with row-level security
 - Dashboard with MRR, yearly / ARR, upcoming charges, category breakdown
+- Cancel-unused savings (MRR of active subs idle 30+ days) and duplicate name count
+- What-if page: unused savings, duplicate names, 12-month UTC cashflow table
 - Calendar month view of charges (prev/next month)
 - CSV import and export of subscriptions
 - Spending analytics (trend chart, category bars)
@@ -15,6 +19,7 @@ A production-ready SaaS for tracking and managing subscriptions. Built with Next
 - $5/mo Pro tier via Stripe Checkout, gated AI features
 - Mobile responsive
 - Pure money/calendar/CSV engines with Vitest (`npm test`) — no live Stripe or Supabase required
+- Static GitHub Pages demo (`docs/`) — list, add/pause, calendar, CSV export, unused savings, duplicate names
 
 ---
 
@@ -80,7 +85,15 @@ npm test
 
 Monthly `nextOccurrence` clamps to the last day of the target month (for example `2026-01-31` → `2026-02-28`) and then walks from that clamped date.
 
-### 5. Run locally
+`cancelUnusedSavings` uses `daysSince(last_used_date)` and only counts active subscriptions. `duplicateNames` groups on lowercase name. `cashflowByMonth(subs, year)` sums `chargesInRange` for each UTC calendar month.
+
+### 5. GitHub Pages demo
+
+The Next app is **not** statically exported. A playable demo lives in `docs/` and is meant to be served from **GitHub Pages → Deploy from a branch → `main` / `docs`**.
+
+Open https://sebby1770.github.io/subtrack/ (or `docs/index.html` locally). Eight sample subscriptions seed `localStorage` key `subtrack-demo-v21`.
+
+### 6. Run locally
 
 ```bash
 npm run dev
@@ -90,7 +103,7 @@ Open http://localhost:3000. Sign up, add a subscription, and try the upgrade flo
 
 In a separate terminal, keep `stripe listen` running so webhooks reach your local server.
 
-### 6. Deploy to Vercel
+### 7. Deploy to Vercel
 
 ```bash
 git init && git add . && git commit -m "initial"
@@ -117,6 +130,7 @@ app/
     subscriptions/page.tsx
     calendar/page.tsx
     analytics/page.tsx
+    what-if/page.tsx
     alerts/page.tsx
   api/
     stripe/
@@ -137,6 +151,7 @@ components/
   SubsClient.tsx          ← CSV import / export
   CalendarClient.tsx
   AnalyticsClient.tsx     ← Pro-gated AI predictions
+  WhatIfClient.tsx        ← unused savings, duplicate names, cashflow
   AlertsClient.tsx        ← Pro-gated AI suggestions
   AddModal.tsx
   Paywall.tsx             ← Stripe Checkout trigger
@@ -146,10 +161,16 @@ lib/
   supabase/server.ts      ← server + service-role clients
   stripe.ts
   utils.ts                ← types, formatters, auto-categorization
-  forecast.ts             ← MRR/ARR, nextOccurrence, charges, month grid
+  forecast.ts             ← MRR/ARR, cancelUnusedSavings, duplicateNames, cashflowByMonth, nextOccurrence, charges, month grid
   csv.ts                  ← csvEscape, import / export
   forecast.test.ts
   csv.test.ts
+
+docs/                     ← GitHub Pages static demo (main /docs)
+  index.html
+  styles.css
+  app.js
+  .nojekyll
 
 middleware.ts             ← refreshes auth + protects routes
 supabase/schema.sql       ← run this in Supabase SQL editor

@@ -1,4 +1,4 @@
-import { Cycle, Subscription, isActiveSub, toMonthly } from './utils';
+import { Cycle, Subscription, daysSince, isActiveSub, toMonthly } from './utils';
 
 export type ChargeEvent = {
   sub: Subscription;
@@ -38,6 +38,24 @@ export const mrr = (subs: Array<Pick<Subscription, 'price' | 'cycle'> & { status
 
 export const arr = (subs: Array<Pick<Subscription, 'price' | 'cycle'> & { status?: Subscription['status'] }>): number =>
   mrr(subs) * 12;
+
+/** MRR of active subscriptions whose last_used_date is older than `unusedDays`. */
+export const cancelUnusedSavings = (
+  subs: Array<Pick<Subscription, 'price' | 'cycle' | 'last_used_date'> & { status?: Subscription['status'] }>,
+  unusedDays = 30
+): number => mrr(subs.filter((s) => isActiveSub(s) && daysSince(s.last_used_date) > unusedDays));
+
+/** Groups of subscriptions that share a name (case-insensitive), length > 1. */
+export const duplicateNames = <T extends { name: string }>(subs: T[]): T[][] => {
+  const byName = new Map<string, T[]>();
+  for (const s of subs) {
+    const key = s.name.toLowerCase();
+    const group = byName.get(key);
+    if (group) group.push(s);
+    else byName.set(key, [s]);
+  }
+  return [...byName.values()].filter((g) => g.length > 1);
+};
 
 /**
  * Advance one billing cycle using UTC civil dates.
@@ -103,6 +121,17 @@ export const upcomingCharges = (
 ): ChargeEvent[] => {
   const start = (fromISO ?? utcTodayISO()).slice(0, 10);
   return chargesInRange(subs, start, addUtcDays(start, withinDays));
+};
+
+/** Sum of `chargesInRange` for each UTC calendar month of `year`. Active only. */
+export const cashflowByMonth = (subs: Subscription[], year: number): number[] => {
+  const amounts: number[] = [];
+  for (let month = 1; month <= 12; month += 1) {
+    const start = toISODate(year, month, 1);
+    const end = toISODate(year, month, daysInMonth(year, month));
+    amounts.push(chargesInRange(subs, start, end).reduce((sum, e) => sum + e.amount, 0));
+  }
+  return amounts;
 };
 
 /** Sunday-start month grid. `month` is 1-indexed. Empty cells are null. */

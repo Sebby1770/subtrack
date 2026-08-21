@@ -5,23 +5,17 @@ import Link from 'next/link';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { Calendar } from 'lucide-react';
 import { Subscription, toMonthly, fmt, CATEGORY_COLORS, daysBetween, daysSince, isActiveSub } from '@/lib/utils';
-import { arr, mrr, upcomingCharges } from '@/lib/forecast';
+import { arr, cancelUnusedSavings, duplicateNames, mrr, upcomingCharges } from '@/lib/forecast';
 
 export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   const monthlyTotal = mrr(subs);
   const yearlyTotal = arr(subs);
   const pausedCount = subs.filter((s) => s.status === 'paused').length;
 
-  const duplicates = useMemo(() => {
-    const byCat: Record<string, Subscription[]> = {};
-    subs.forEach((s) => {
-      (byCat[s.category] ||= []).push(s);
-    });
-    return Object.values(byCat).filter((arr) => arr.length > 1);
-  }, [subs]);
-
+  const dupeGroups = useMemo(() => duplicateNames(subs), [subs]);
   const unused = subs.filter((s) => isActiveSub(s) && daysSince(s.last_used_date) > 30);
-  const wastedMonthly = unused.reduce((a, s) => a + toMonthly(s), 0);
+  const wastedMonthly = cancelUnusedSavings(subs);
+  const dupeSubCount = dupeGroups.reduce((n, g) => n + g.length, 0);
 
   const upcoming = upcomingCharges(subs, 30).slice(0, 5);
 
@@ -50,8 +44,24 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
         <StatCard label="Monthly spend" value={fmt(monthlyTotal)} sub="MRR · active only" accent />
         <StatCard label="Yearly / ARR" value={fmt(yearlyTotal)} sub={`${subs.length} subscription${subs.length === 1 ? '' : 's'}`} />
-        <StatCard label="Potential savings" value={fmt(wastedMonthly)} sub={`${unused.length} unused`} warn={unused.length > 0} />
-        <StatCard label="Duplicates found" value={String(duplicates.length)} sub="overlapping services" warn={duplicates.length > 0} />
+        <StatCard
+          label="Cancel unused"
+          value={fmt(wastedMonthly)}
+          sub={`${unused.length} idle 30+ days`}
+          warn={unused.length > 0}
+        />
+        <StatCard
+          label="Duplicate names"
+          value={String(dupeGroups.length)}
+          sub={dupeGroups.length ? `${dupeSubCount} matching` : 'no name collisions'}
+          warn={dupeGroups.length > 0}
+        />
+      </div>
+
+      <div className="text-sm text-slate-500">
+        <Link href="/what-if" className="hover:text-slate-900 transition">
+          Open what-if · unused savings, duplicates, 12-month cashflow →
+        </Link>
       </div>
 
       {pausedCount > 0 && (

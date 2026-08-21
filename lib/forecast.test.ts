@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   addUtcDays,
   arr,
+  cancelUnusedSavings,
+  cashflowByMonth,
   chargesInRange,
+  duplicateNames,
   monthGrid,
   mrr,
   nextOccurrence,
@@ -117,6 +120,115 @@ describe('chargesInRange / upcomingCharges', () => {
 
   it('addUtcDays stays on civil dates', () => {
     expect(addUtcDays('2026-08-21', 30)).toBe('2026-09-20');
+  });
+});
+
+describe('cancelUnusedSavings', () => {
+  const daysAgoISO = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+
+  it('sums MRR of active subs unused longer than the default 30 days', () => {
+    const unusedMonthly = sub({ name: 'Idle', price: 12, cycle: 'monthly', last_used_date: daysAgoISO(45) });
+    const unusedWeekly = sub({ name: 'Idle weekly', price: 10, cycle: 'weekly', last_used_date: daysAgoISO(90) });
+    const recent = sub({ name: 'Fresh', price: 99, cycle: 'monthly', last_used_date: daysAgoISO(5) });
+    const neverTracked = sub({ name: 'Unknown', price: 40, cycle: 'monthly', last_used_date: null });
+
+    expect(cancelUnusedSavings([unusedMonthly, unusedWeekly, recent, neverTracked])).toBe(12 + 10 * 4.33);
+  });
+
+  it('honors unusedDays and ignores paused or canceled', () => {
+    const forty = sub({ name: 'Forty', price: 20, cycle: 'monthly', last_used_date: daysAgoISO(40) });
+    const paused = sub({
+      name: 'Paused idle',
+      price: 50,
+      cycle: 'monthly',
+      status: 'paused',
+      last_used_date: daysAgoISO(200),
+    });
+    const canceled = sub({
+      name: 'Canceled idle',
+      price: 80,
+      cycle: 'yearly',
+      status: 'canceled',
+      last_used_date: daysAgoISO(200),
+    });
+
+    expect(cancelUnusedSavings([forty, paused, canceled])).toBe(20);
+    expect(cancelUnusedSavings([forty, paused, canceled], 60)).toBe(0);
+  });
+});
+
+describe('duplicateNames', () => {
+  it('groups case-insensitive name matches with length > 1', () => {
+    const a = sub({ name: 'Netflix', price: 15, cycle: 'monthly' });
+    const b = sub({ name: 'netflix', price: 7, cycle: 'monthly' });
+    const c = sub({ name: 'NETFLIX', price: 20, cycle: 'yearly' });
+    const solo = sub({ name: 'Spotify', price: 11, cycle: 'monthly' });
+
+    const groups = duplicateNames([a, solo, b, c]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].map((s) => s.name)).toEqual(['Netflix', 'netflix', 'NETFLIX']);
+  });
+
+  it('returns one group per colliding name and ignores unique names', () => {
+    const groups = duplicateNames([
+      sub({ name: 'Hulu', price: 1, cycle: 'monthly' }),
+      sub({ name: 'hulu', price: 2, cycle: 'monthly' }),
+      sub({ name: 'Max', price: 3, cycle: 'monthly' }),
+      sub({ name: 'max', price: 4, cycle: 'yearly' }),
+      sub({ name: 'Disney+', price: 5, cycle: 'monthly' }),
+    ]);
+    expect(groups).toHaveLength(2);
+    expect(groups[0].map((s) => s.name)).toEqual(['Hulu', 'hulu']);
+    expect(groups[1].map((s) => s.name)).toEqual(['Max', 'max']);
+  });
+});
+
+describe('cashflowByMonth', () => {
+  it('returns 12 UTC month totals from chargesInRange, active only', () => {
+    const monthly = sub({
+      name: 'Seat',
+      price: 10,
+      cycle: 'monthly',
+      next_charge_date: '2026-01-15',
+    });
+    const yearly = sub({
+      name: 'Annual',
+      price: 120,
+      cycle: 'yearly',
+      next_charge_date: '2026-06-01',
+    });
+    const paused = sub({
+      name: 'Paused',
+      price: 999,
+      cycle: 'monthly',
+      status: 'paused',
+      next_charge_date: '2026-01-01',
+    });
+    const weekly = sub({
+      name: 'Weekly',
+      price: 1,
+      cycle: 'weekly',
+      next_charge_date: '2026-01-01',
+    });
+
+    const months = cashflowByMonth([monthly, yearly, paused, weekly], 2026);
+    expect(months).toHaveLength(12);
+    expect(months[0]).toBe(10 + 5); // Jan 15 monthly + five weekly Thursdays
+    expect(months[1]).toBe(10 + 4); // Feb
+    expect(months[5]).toBe(10 + 120 + 4); // June yearly + four weekly
+    expect(months[11]).toBe(10 + 5); // Dec
+    expect(months.reduce((a, n) => a + n, 0)).toBe(10 * 12 + 120 + 53);
+    expect(cashflowByMonth([], 2026)).toEqual(Array(12).fill(0));
+  });
+
+  it('walks a seed from the previous year into the target year', () => {
+    const s = sub({
+      name: 'Carry',
+      price: 8,
+      cycle: 'monthly',
+      next_charge_date: '2025-12-10',
+    });
+    expect(cashflowByMonth([s], 2026).every((n) => n === 8)).toBe(true);
   });
 });
 
