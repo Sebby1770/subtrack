@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { Calendar } from 'lucide-react';
 import { Subscription, toMonthly, fmt, CATEGORY_COLORS, daysBetween, daysSince, isActiveSub } from '@/lib/utils';
-import { arr, cancelUnusedSavings, duplicateNames, mrr, upcomingCharges } from '@/lib/forecast';
+import { arr, cancelUnusedSavings, duplicateNames, herfindahl, largestCategory, mrr, upcomingCharges } from '@/lib/forecast';
 
 export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   const monthlyTotal = mrr(subs);
@@ -18,6 +18,8 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   const dupeSubCount = dupeGroups.reduce((n, g) => n + g.length, 0);
 
   const upcoming = upcomingCharges(subs, 30).slice(0, 5);
+  const hhi = herfindahl(subs);
+  const largest = largestCategory(subs);
 
   const pieData = useMemo(() => {
     const map: Record<string, number> = {};
@@ -58,9 +60,15 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
         />
       </div>
 
-      <div className="text-sm text-slate-500">
+      <div className="text-sm text-slate-500 space-y-1">
+        <div>
+          HHI {hhi.toFixed(2)}
+          {largest
+            ? ` · largest category ${largest.name} ${fmt(largest.mrr)} (${Math.round(largest.share * 100)}%)`
+            : ''}
+        </div>
         <Link href="/what-if" className="hover:text-slate-900 transition">
-          Open what-if · unused savings, duplicates, 12-month cashflow →
+          Open what-if · budget, HHI, unused savings, 12-month cashflow →
         </Link>
       </div>
 

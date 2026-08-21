@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   addUtcDays,
   arr,
+  budgetGap,
   cancelUnusedSavings,
   cashflowByMonth,
   chargesInRange,
   duplicateNames,
+  herfindahl,
+  largestCategory,
   monthGrid,
   mrr,
   nextOccurrence,
@@ -180,6 +183,40 @@ describe('duplicateNames', () => {
     expect(groups).toHaveLength(2);
     expect(groups[0].map((s) => s.name)).toEqual(['Hulu', 'hulu']);
     expect(groups[1].map((s) => s.name)).toEqual(['Max', 'max']);
+  });
+});
+
+describe('herfindahl / largestCategory / budgetGap', () => {
+  it('HHI is 0.5 for two equal active monthly $10 in different categories', () => {
+    const a = sub({ name: 'A', price: 10, cycle: 'monthly', category: 'Music' });
+    const b = sub({ name: 'B', price: 10, cycle: 'monthly', category: 'AI' });
+    expect(herfindahl([a, b])).toBe(0.5);
+    expect(largestCategory([a, b])?.share).toBe(0.5);
+  });
+
+  it('ignores paused subscriptions in HHI', () => {
+    const a = sub({ name: 'A', price: 10, cycle: 'monthly', category: 'Music' });
+    const b = sub({ name: 'B', price: 10, cycle: 'monthly', category: 'AI' });
+    const paused = sub({
+      name: 'C',
+      price: 100,
+      cycle: 'monthly',
+      category: 'Gaming',
+      status: 'paused',
+    });
+    expect(herfindahl([a, b, paused])).toBe(0.5);
+    expect(herfindahl([])).toBe(0);
+    expect(herfindahl([paused])).toBe(0);
+    expect(largestCategory([paused])).toBeNull();
+  });
+
+  it('budgetGap 40 vs 30 is gap 10 (over budget)', () => {
+    const subs = [
+      sub({ name: 'A', price: 20, cycle: 'monthly' }),
+      sub({ name: 'B', price: 20, cycle: 'monthly' }),
+    ];
+    expect(mrr(subs)).toBe(40);
+    expect(budgetGap(subs, 30)).toEqual({ budget: 30, mrr: 40, gap: 10 });
   });
 });
 

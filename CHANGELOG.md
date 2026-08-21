@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.2.0] — 2026-08-21
+
+### Added
+- Forecast engines in `lib/forecast.ts`: `herfindahl` (HHI of active MRR category shares, 0 if MRR is 0, range ~0–1), `largestCategory` (`{name, mrr, share}` or null), `budgetGap` (`{budget, mrr, gap}` where gap = MRR − budget; positive means over budget).
+- What-if page: monthly budget number input (local state, 0 = unset; over/under when set), plus HHI and largest-category cards.
+- Dashboard line for HHI and largest category when subscriptions exist.
+- GitHub Pages demo (`docs/`): monthly budget input, HHI / largest-category readout, CSV import (`name,price,cycle`). `localStorage` key `subtrack-demo-v22` with migration from `subtrack-demo-v21`. Live: https://sebby1770.github.io/subtrack/
+
 ## [2.1.0] — 2026-08-21
 
 ### Added

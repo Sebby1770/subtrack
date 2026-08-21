@@ -7,9 +7,9 @@ A production-ready SaaS for tracking and managing subscriptions. Built with Next
 **Live features:**
 - Email/password auth via Supabase
 - Per-user subscription tracking with row-level security
-- Dashboard with MRR, yearly / ARR, upcoming charges, category breakdown
+- Dashboard with MRR, yearly / ARR, upcoming charges, category breakdown, HHI, and largest category
 - Cancel-unused savings (MRR of active subs idle 30+ days) and duplicate name count
-- What-if page: unused savings, duplicate names, 12-month UTC cashflow table
+- What-if page: monthly budget (over/under), HHI, largest category, unused savings, duplicate names, 12-month UTC cashflow table
 - Calendar month view of charges (prev/next month)
 - CSV import and export of subscriptions
 - Spending analytics (trend chart, category bars)
@@ -19,7 +19,7 @@ A production-ready SaaS for tracking and managing subscriptions. Built with Next
 - $5/mo Pro tier via Stripe Checkout, gated AI features
 - Mobile responsive
 - Pure money/calendar/CSV engines with Vitest (`npm test`) — no live Stripe or Supabase required
-- Static GitHub Pages demo (`docs/`) — list, add/pause, calendar, CSV export, unused savings, duplicate names
+- Static GitHub Pages demo (`docs/`) — list, add/pause, calendar, CSV import/export, budget, HHI, unused savings, duplicate names
 
 ---
 
@@ -85,13 +85,13 @@ npm test
 
 Monthly `nextOccurrence` clamps to the last day of the target month (for example `2026-01-31` → `2026-02-28`) and then walks from that clamped date.
 
-`cancelUnusedSavings` uses `daysSince(last_used_date)` and only counts active subscriptions. `duplicateNames` groups on lowercase name. `cashflowByMonth(subs, year)` sums `chargesInRange` for each UTC calendar month.
+`cancelUnusedSavings` uses `daysSince(last_used_date)` and only counts active subscriptions. `duplicateNames` groups on lowercase name. `cashflowByMonth(subs, year)` sums `chargesInRange` for each UTC calendar month. `herfindahl` is the sum of squared category shares of active MRR (0 if MRR is 0). `largestCategory` returns `{name, mrr, share}` or null. `budgetGap(subs, monthlyBudget)` returns `{budget, mrr, gap}` with `gap = mrr - budget` (positive means over budget).
 
 ### 5. GitHub Pages demo
 
 The Next app is **not** statically exported. A playable demo lives in `docs/` and is meant to be served from **GitHub Pages → Deploy from a branch → `main` / `docs`**.
 
-Open https://sebby1770.github.io/subtrack/ (or `docs/index.html` locally). Eight sample subscriptions seed `localStorage` key `subtrack-demo-v21`.
+Open https://sebby1770.github.io/subtrack/ (or `docs/index.html` locally). Eight sample subscriptions seed `localStorage` key `subtrack-demo-v22`. Existing `subtrack-demo-v21` data is migrated on first load. The demo includes a monthly budget input, HHI readout, and CSV import (`name,price,cycle`).
 
 ### 6. Run locally
 
@@ -151,7 +151,7 @@ components/
   SubsClient.tsx          ← CSV import / export
   CalendarClient.tsx
   AnalyticsClient.tsx     ← Pro-gated AI predictions
-  WhatIfClient.tsx        ← unused savings, duplicate names, cashflow
+  WhatIfClient.tsx        ← budget, HHI, largest category, unused savings, cashflow
   AlertsClient.tsx        ← Pro-gated AI suggestions
   AddModal.tsx
   Paywall.tsx             ← Stripe Checkout trigger
@@ -161,7 +161,7 @@ lib/
   supabase/server.ts      ← server + service-role clients
   stripe.ts
   utils.ts                ← types, formatters, auto-categorization
-  forecast.ts             ← MRR/ARR, cancelUnusedSavings, duplicateNames, cashflowByMonth, nextOccurrence, charges, month grid
+  forecast.ts             ← MRR/ARR, herfindahl, largestCategory, budgetGap, cancelUnusedSavings, duplicateNames, cashflowByMonth, nextOccurrence, charges, month grid
   csv.ts                  ← csvEscape, import / export
   forecast.test.ts
   csv.test.ts

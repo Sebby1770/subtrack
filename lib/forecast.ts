@@ -57,6 +57,61 @@ export const duplicateNames = <T extends { name: string }>(subs: T[]): T[][] => 
   return [...byName.values()].filter((g) => g.length > 1);
 };
 
+type MoneySub = Pick<Subscription, 'price' | 'cycle'> & { status?: Subscription['status'] };
+type CategorizedSub = MoneySub & Pick<Subscription, 'category'>;
+
+const categoryMrrMap = (subs: CategorizedSub[]): Map<string, number> => {
+  const byCat = new Map<string, number>();
+  for (const s of subs) {
+    const value = toMonthly(s);
+    if (value === 0) continue;
+    const name = s.category || 'Other';
+    byCat.set(name, (byCat.get(name) ?? 0) + value);
+  }
+  return byCat;
+};
+
+/**
+ * Herfindahl–Hirschman index of active MRR: sum of squared category shares.
+ * 0 if MRR is 0. Range ~0–1 (1 = a single category).
+ */
+export const herfindahl = (subs: CategorizedSub[]): number => {
+  const total = mrr(subs);
+  if (total === 0) return 0;
+  let hhi = 0;
+  for (const catMrr of categoryMrrMap(subs).values()) {
+    const share = catMrr / total;
+    hhi += share * share;
+  }
+  return hhi;
+};
+
+export type LargestCategory = { name: string; mrr: number; share: number };
+
+/** Category with the largest active MRR, or null if MRR is 0. */
+export const largestCategory = (subs: CategorizedSub[]): LargestCategory | null => {
+  const total = mrr(subs);
+  if (total === 0) return null;
+  let name = '';
+  let catMrr = 0;
+  for (const [cat, value] of categoryMrrMap(subs)) {
+    if (value > catMrr) {
+      name = cat;
+      catMrr = value;
+    }
+  }
+  if (catMrr <= 0) return null;
+  return { name, mrr: catMrr, share: catMrr / total };
+};
+
+export type BudgetGap = { budget: number; mrr: number; gap: number };
+
+/** `gap` = MRR − budget (positive means over budget). */
+export const budgetGap = (subs: MoneySub[], monthlyBudget: number): BudgetGap => {
+  const current = mrr(subs);
+  return { budget: monthlyBudget, mrr: current, gap: current - monthlyBudget };
+};
+
 /**
  * Advance one billing cycle using UTC civil dates.
  * Monthly/yearly days clamp to the last day of the target month

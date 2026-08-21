@@ -82,6 +82,26 @@ html, body {
 
 .unused-line strong { color: var(--ink); }
 
+.budget-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.budget-row label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #334155;
+}
+
+.budget-row input { width: 128px; }
+
+.gap-over { color: #d97706; font-weight: 600; }
+.gap-under { color: #334155; font-weight: 500; }
+
 .stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

@@ -1,7 +1,10 @@
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'subtrack-demo-v21';
+  var STORAGE_KEY = 'subtrack-demo-v22';
+  var LEGACY_STORAGE_KEY = 'subtrack-demo-v21';
+  var CYCLES = ['weekly', 'monthly', 'yearly'];
+  var STATUSES = ['active', 'paused', 'canceled'];
   var MAX_WALK = 600;
   var ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
   var CATEGORY_COLORS = {
@@ -85,6 +88,52 @@
     return order.map(function (k) { return byName[k]; }).filter(function (g) { return g.length > 1; });
   }
 
+  function categoryMrrMap(subs) {
+    var byCat = {};
+    for (var i = 0; i < subs.length; i++) {
+      var v = toMonthly(subs[i]);
+      if (v === 0) continue;
+      var name = subs[i].category || 'Other';
+      byCat[name] = (byCat[name] || 0) + v;
+    }
+    return byCat;
+  }
+
+  function herfindahl(subs) {
+    var total = mrr(subs);
+    if (total === 0) return 0;
+    var byCat = categoryMrrMap(subs);
+    var hhi = 0;
+    for (var k in byCat) {
+      if (!Object.prototype.hasOwnProperty.call(byCat, k)) continue;
+      var share = byCat[k] / total;
+      hhi += share * share;
+    }
+    return hhi;
+  }
+
+  function largestCategory(subs) {
+    var total = mrr(subs);
+    if (total === 0) return null;
+    var byCat = categoryMrrMap(subs);
+    var name = '';
+    var catMrr = 0;
+    for (var k in byCat) {
+      if (!Object.prototype.hasOwnProperty.call(byCat, k)) continue;
+      if (byCat[k] > catMrr) {
+        name = k;
+        catMrr = byCat[k];
+      }
+    }
+    if (catMrr <= 0) return null;
+    return { name: name, mrr: catMrr, share: catMrr / total };
+  }
+
+  function budgetGap(subs, monthlyBudget) {
+    var current = mrr(subs);
+    return { budget: monthlyBudget, mrr: current, gap: current - monthlyBudget };
+  }
+
   function nextOccurrence(fromISO, cycle) {
     var p = parseISODate(fromISO);
     if (cycle === 'weekly') return addUtcDays(fromISO, 7);
@@ -164,6 +213,107 @@
     return [header].concat(lines).join('\n') + (lines.length ? '\n' : '');
   }
 
+  function parseCsv(text) {
+    var rows = [];
+    var row = [];
+    var cur = '';
+    var inQuotes = false;
+    var src = String(text).replace(/^\uFEFF/, '');
+    for (var i = 0; i < src.length; i++) {
+      var ch = src[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (src[i + 1] === '"') {
+            cur += '"';
+            i += 1;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          cur += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(cur);
+        cur = '';
+      } else if (ch === '\n') {
+        row.push(cur);
+        rows.push(row);
+        row = [];
+        cur = '';
+      } else if (ch !== '\r') {
+        cur += ch;
+      }
+    }
+    if (cur.length || row.length) {
+      row.push(cur);
+      rows.push(row);
+    }
+    return rows.filter(function (r) {
+      return r.some(function (cell) { return String(cell).trim() !== ''; });
+    });
+  }
+
+  function parsePrice(raw) {
+    var cleaned = String(raw).trim().replace(/^\$/, '').replace(/,/g, '');
+    if (!cleaned) return NaN;
+    return Number(cleaned);
+  }
+
+  /** Simple CSV import: requires name, price, cycle. Extra export columns are optional. */
+  function parseSimpleCsv(text) {
+    var table = parseCsv(text);
+    var ok = [];
+    var skipped = 0;
+    if (!table.length) return { ok: ok, skipped: 0 };
+
+    var first = table[0].map(function (c) { return String(c).trim().toLowerCase(); });
+    var hasHeader = first.indexOf('name') !== -1 && first.indexOf('price') !== -1;
+    var index = {};
+    var dataStart = 0;
+    var COLS = ['name', 'price', 'cycle', 'category', 'next_charge_date', 'last_used_date', 'status', 'notes'];
+    var c;
+    if (hasHeader) {
+      for (c = 0; c < first.length; c++) {
+        if (COLS.indexOf(first[c]) !== -1) index[first[c]] = c;
+      }
+      dataStart = 1;
+    } else {
+      for (c = 0; c < COLS.length; c++) index[COLS[c]] = c;
+    }
+
+    function cell(row, col) {
+      var i = index[col];
+      if (i == null || i >= row.length) return '';
+      return row[i] == null ? '' : String(row[i]);
+    }
+
+    for (var r = dataStart; r < table.length; r++) {
+      var row = table[r];
+      var name = cell(row, 'name').trim();
+      var price = parsePrice(cell(row, 'price'));
+      var cycle = cell(row, 'cycle').trim().toLowerCase();
+      if (!name || !isFinite(price) || price < 0 || CYCLES.indexOf(cycle) === -1) {
+        skipped += 1;
+        continue;
+      }
+      var statusRaw = (cell(row, 'status').trim().toLowerCase() || 'active');
+      var status = STATUSES.indexOf(statusRaw) === -1 ? 'active' : statusRaw;
+      ok.push({
+        name: name,
+        price: price,
+        cycle: cycle,
+        category: cell(row, 'category').trim() || 'Other',
+        next_charge_date: cell(row, 'next_charge_date').trim(),
+        last_used_date: cell(row, 'last_used_date').trim(),
+        status: status,
+        notes: cell(row, 'notes').trim(),
+      });
+    }
+    return { ok: ok, skipped: skipped };
+  }
+
   function fmt(n) {
     return '$' + Number(n).toFixed(2);
   }
@@ -193,12 +343,26 @@
     ];
   }
 
+  function parseStoredSubs(raw) {
+    var parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length) return parsed;
+    return null;
+  }
+
   function load() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        var parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length) return parsed;
+        var current = parseStoredSubs(raw);
+        if (current) return current;
+      }
+      var legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacy) {
+        var migrated = parseStoredSubs(legacy);
+        if (migrated) {
+          save(migrated);
+          return migrated;
+        }
       }
     } catch (e) { /* seed */ }
     var seed = sampleSubs();
@@ -214,6 +378,8 @@
     subs: load(),
     year: Number(utcTodayISO().slice(0, 4)),
     month: Number(utcTodayISO().slice(5, 7)),
+    budget: 0,
+    importNotice: '',
   };
 
   function render() {
@@ -230,6 +396,43 @@
     document.getElementById('unused-line').innerHTML =
       'Cancel unused (idle 30+ days) to save <strong>' + escapeHtml(fmt(unusedSave)) +
       '/mo</strong> across ' + unusedCount + ' active subscription' + (unusedCount === 1 ? '' : 's') + '.';
+
+    var hhi = herfindahl(subs);
+    var largest = largestCategory(subs);
+    var hhiHtml = 'HHI <strong>' + escapeHtml(hhi.toFixed(2)) + '</strong>';
+    if (largest) {
+      hhiHtml +=
+        ' · largest category <strong>' + escapeHtml(largest.name) + '</strong> ' +
+        escapeHtml(fmt(largest.mrr)) + ' (' + Math.round(largest.share * 100) + '% of MRR)';
+    }
+    document.getElementById('hhi-line').innerHTML = hhiHtml;
+
+    var gapEl = document.getElementById('budget-gap');
+    if (state.budget > 0) {
+      var gap = budgetGap(subs, state.budget);
+      if (gap.gap > 0) {
+        gapEl.className = 'gap-over';
+        gapEl.textContent = 'Over budget by ' + fmt(gap.gap) + ' (MRR ' + fmt(gap.mrr) + ')';
+      } else if (gap.gap < 0) {
+        gapEl.className = 'gap-under';
+        gapEl.textContent = 'Under budget by ' + fmt(-gap.gap) + ' (MRR ' + fmt(gap.mrr) + ')';
+      } else {
+        gapEl.className = '';
+        gapEl.textContent = 'On budget · MRR ' + fmt(gap.mrr);
+      }
+    } else {
+      gapEl.className = '';
+      gapEl.textContent = '0 means unset';
+    }
+
+    var importBanner = document.getElementById('import-banner');
+    if (state.importNotice) {
+      importBanner.hidden = false;
+      importBanner.textContent = state.importNotice;
+    } else {
+      importBanner.hidden = true;
+      importBanner.textContent = '';
+    }
 
     document.getElementById('stats').innerHTML =
       '<div class="stat accent"><div class="label">Monthly spend</div><div class="value">' +
@@ -348,6 +551,7 @@
 
   document.getElementById('btn-reset').addEventListener('click', function () {
     state.subs = sampleSubs();
+    state.importNotice = '';
     save(state.subs);
     render();
   });
@@ -361,6 +565,50 @@
     a.download = 'subtrack-demo-' + utcTodayISO() + '.csv';
     a.click();
     URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('budget-input').addEventListener('input', function (e) {
+    var n = Number(e.target.value);
+    state.budget = isFinite(n) && n > 0 ? n : 0;
+    render();
+  });
+
+  document.getElementById('btn-import').addEventListener('click', function () {
+    document.getElementById('csv-file').click();
+  });
+
+  document.getElementById('csv-file').addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var result = parseSimpleCsv(String(reader.result || ''));
+      var imported = result.ok.map(function (row, i) {
+        return {
+          id: 'i' + Date.now() + '-' + i,
+          name: row.name,
+          price: row.price,
+          cycle: row.cycle,
+          category: row.category || 'Other',
+          next_charge_date: row.next_charge_date || shiftISO(7),
+          last_used_date: row.last_used_date || utcTodayISO(),
+          status: row.status || 'active',
+          notes: row.notes || '',
+        };
+      });
+      if (imported.length) {
+        state.subs = imported.concat(state.subs);
+        save(state.subs);
+      }
+      var msg = imported.length
+        ? 'Imported ' + imported.length + ' subscription' + (imported.length === 1 ? '' : 's')
+        : 'No valid rows (need name, price, cycle)';
+      if (result.skipped) msg += '. Skipped ' + result.skipped;
+      state.importNotice = msg + '.';
+      render();
+    };
+    reader.readAsText(file);
   });
 
   document.getElementById('btn-prev').addEventListener('click', function () {
