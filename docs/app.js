@@ -1,8 +1,8 @@
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'subtrack-demo-v22';
-  var LEGACY_STORAGE_KEY = 'subtrack-demo-v21';
+  var STORAGE_KEY = 'recurcue-demo-v30';
+  var LEGACY_STORAGE_KEYS = ['subtrack-demo-v22', 'subtrack-demo-v21'];
   var CYCLES = ['weekly', 'monthly', 'yearly'];
   var STATUSES = ['active', 'paused', 'canceled'];
   var MAX_WALK = 600;
@@ -548,15 +548,17 @@
         var current = parseStoredSubs(raw);
         if (current) return current;
       }
-      var legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
-      if (legacy) {
-        var migrated = parseStoredSubs(legacy);
-        if (migrated) {
-          save(migrated);
-          return migrated;
+      for (var i = 0; i < LEGACY_STORAGE_KEYS.length; i++) {
+        var legacy = localStorage.getItem(LEGACY_STORAGE_KEYS[i]);
+        if (legacy) {
+          var migrated = parseStoredSubs(legacy);
+          if (migrated) {
+            save(migrated);
+            return migrated;
+          }
         }
       }
-    } catch (e) { /* seed */ }
+    } catch { /* seed */ }
     var seed = sampleSubs();
     save(seed);
     return seed;
@@ -881,7 +883,7 @@
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
-    a.download = 'subtrack-demo-' + utcTodayISO() + '.csv';
+    a.download = 'recurcue-demo-' + utcTodayISO() + '.csv';
     a.click();
     URL.revokeObjectURL(url);
   });

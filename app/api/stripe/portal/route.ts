@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 // Creates a Stripe Billing Portal session so users can manage or
 // cancel their own subscription. Prevents support load and chargebacks.
 export async function POST() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
@@ -31,7 +31,7 @@ export async function POST() {
       return_url: `${process.env.NEXT_PUBLIC_SITE_URL}/dashboard`,
     });
     return NextResponse.json({ url: session.url });
-  } catch (err: any) {
+  } catch (err) {
     console.error('Stripe portal error:', err);
     return NextResponse.json(
       { error: 'Could not open billing portal. Please try again.' },

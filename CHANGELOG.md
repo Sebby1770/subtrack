@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.0.0] — 2026-08-22
+
+### Changed
+- Renamed the product and repository from **SubTrack** to **RecurCue**: “Every renewal, right on cue.”
+- Added a purpose-built renewal-loop brand mark, application icon, PWA manifest, and matching GitHub Pages favicon.
+- Updated app metadata, package identity, UI copy, CSV filenames, documentation, demo URLs, and the Pro product name.
+- Moved the static demo to `recurcue-demo-v30`; existing `subtrack-demo-v22` and `subtrack-demo-v21` browser data migrates automatically.
+- Upgraded Next.js 14 / React 18 to Next.js 16 / React 19, migrated middleware to `proxy.ts`, adopted async request APIs, and moved linting to ESLint's flat config.
+
+### Compatibility
+- Supabase tables, Stripe IDs, and stored subscription data are unchanged. Only public branding and client-side demo identifiers changed.
+
 ## [2.5.0] — 2026-08-21
 
 ### Added

@@ -4,9 +4,10 @@ import { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  LayoutDashboard, List, CalendarDays, BarChart3, Bell, Calculator, Plus, CreditCard, LogOut, Sparkles, Menu, X, Settings,
+  LayoutDashboard, List, CalendarDays, BarChart3, Bell, Calculator, Plus, LogOut, Sparkles, Menu, X, Settings,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { BrandLockup } from './Brand';
 import AddModal from './AddModal';
 import Paywall from './Paywall';
 
@@ -44,7 +45,8 @@ export default function AppShell({
 
   const signOut = async () => {
     await supabase.auth.signOut();
-    window.location.href = '/';
+    router.replace('/');
+    router.refresh();
   };
 
   const openBillingPortal = async () => {
@@ -71,11 +73,8 @@ export default function AppShell({
     <div className="min-h-screen">
       {/* Sidebar — desktop */}
       <aside className={`fixed left-0 top-0 h-full w-64 bg-white border-r border-slate-200 px-5 py-7 flex-col z-30 ${mobileOpen ? 'flex' : 'hidden md:flex'}`}>
-        <div className="flex items-center gap-2.5 mb-10 px-2">
-          <div className="w-8 h-8 bg-slate-900 rounded-lg flex items-center justify-center">
-            <CreditCard size={16} className="text-white" />
-          </div>
-          <span className="display text-xl font-medium">SubTrack</span>
+        <div className="flex items-center mb-10 px-2">
+          <BrandLockup />
           {isPro && (
             <span className="ml-auto text-[10px] font-semibold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
               PRO

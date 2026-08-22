@@ -35,7 +35,7 @@ export default function Paywall({ onClose }: { onClose: () => void }) {
             <X size={20} />
           </button>
           <Sparkles size={22} className="text-amber-400 mb-3" />
-          <h2 className="display text-3xl font-medium">SubTrack Pro</h2>
+          <h2 className="display text-3xl font-medium">RecurCue Pro</h2>
           <p className="text-slate-400 text-sm mt-1">Unlock AI-powered insights</p>
           <div className="mt-5 flex items-baseline gap-1">
             <span className="display text-5xl font-medium">$5</span>

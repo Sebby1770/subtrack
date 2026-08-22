@@ -1,20 +1,21 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { AlertTriangle, TrendingUp, Calendar, Sparkles, Lock, Zap } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { Subscription, toMonthly, fmt, daysSince, daysBetween, isActiveSub } from '@/lib/utils';
 import Paywall from './Paywall';
 
 export default function AlertsClient({ subs, isPro }: { subs: Subscription[]; isPro: boolean }) {
   const [showPaywall, setShowPaywall] = useState(false);
 
-  const duplicates = useMemo(() => {
+  const duplicates = (() => {
     const byCat: Record<string, Subscription[]> = {};
     subs.forEach((s) => {
       (byCat[s.category] ||= []).push(s);
     });
     return Object.values(byCat).filter((arr) => arr.length > 1);
-  }, [subs]);
+  })();
 
   const unused = subs.filter((s) => isActiveSub(s) && daysSince(s.last_used_date) > 30);
   const upcoming = subs.filter((s) => {
@@ -24,7 +25,7 @@ export default function AlertsClient({ subs, isPro }: { subs: Subscription[]; is
   });
   const aiSuggestions = unused.slice(0, 3);
 
-  const hasAlerts = duplicates.length || unused.length || upcoming.length;
+  const hasAlerts = duplicates.length > 0 || unused.length > 0 || upcoming.length > 0;
 
   return (
     <div className="space-y-4">
@@ -101,7 +102,7 @@ function AlertCard({
   title,
   children,
 }: {
-  icon: any;
+  icon: LucideIcon;
   color: 'amber' | 'red' | 'blue';
   title: string;
   children: React.ReactNode;

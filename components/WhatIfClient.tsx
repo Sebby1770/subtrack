@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   budgetGap,
   cancelUnusedSavings,
@@ -41,26 +41,26 @@ export default function WhatIfClient({ subs }: { subs: Subscription[] }) {
   const year = new Date().getUTCFullYear();
   const [monthlyBudget, setMonthlyBudget] = useState(0);
   const unusedSave = cancelUnusedSavings(subs);
-  const dupeGroups = useMemo(() => duplicateNames(subs), [subs]);
+  const dupeGroups = duplicateNames(subs);
   const unused = subs.filter((s) => isActiveSub(s) && daysSince(s.last_used_date) > 30);
-  const months = useMemo(() => cashflowByMonth(subs, year), [subs, year]);
+  const months = cashflowByMonth(subs, year);
   const yearTotal = months.reduce((a, n) => a + n, 0);
   const maxMonth = Math.max(...months, 0);
   const dupeSubCount = dupeGroups.reduce((n, g) => n + g.length, 0);
-  const hhi = useMemo(() => herfindahl(subs), [subs]);
-  const largest = useMemo(() => largestCategory(subs), [subs]);
-  const gap = useMemo(() => budgetGap(subs, monthlyBudget), [subs, monthlyBudget]);
-  const ranked = useMemo(() => stackRank(subs).slice(0, 5), [subs]);
-  const peak = useMemo(() => peakMonth(subs, year), [subs, year]);
-  const big = useMemo(() => nextBigCharge(subs), [subs]);
-  const burn = useMemo(() => weeklyBurn(subs), [subs]);
-  const mix = useMemo(() => cycleMix(subs), [subs]);
-  const collisions = useMemo(() => collisionDays(subs), [subs]);
-  const pauseTop = useMemo(() => pauseTopSavings(subs, 3), [subs]);
-  const quiet = useMemo(() => quietestMonth(subs, year), [subs, year]);
-  const paused = useMemo(() => pausedMrr(subs), [subs]);
-  const cats = useMemo(() => categoryRank(subs), [subs]);
-  const upcomingSum = useMemo(() => upcomingTotal(subs), [subs]);
+  const hhi = herfindahl(subs);
+  const largest = largestCategory(subs);
+  const gap = budgetGap(subs, monthlyBudget);
+  const ranked = stackRank(subs).slice(0, 5);
+  const peak = peakMonth(subs, year);
+  const big = nextBigCharge(subs);
+  const burn = weeklyBurn(subs);
+  const mix = cycleMix(subs);
+  const collisions = collisionDays(subs);
+  const pauseTop = pauseTopSavings(subs, 3);
+  const quiet = quietestMonth(subs, year);
+  const paused = pausedMrr(subs);
+  const cats = categoryRank(subs);
+  const upcomingSum = upcomingTotal(subs);
 
   if (subs.length === 0) {
     return (

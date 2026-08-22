@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, Search, Trash2, Upload } from 'lucide-react';
 import { Subscription, toMonthly, fmt, CATEGORY_COLORS } from '@/lib/utils';
@@ -10,32 +10,30 @@ export default function SubsClient({ initialSubs }: { initialSubs: Subscription[
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
-  const [subs, setSubs] = useState(initialSubs);
   const [preview, setPreview] = useState<ParsedSubscription[] | null>(null);
   const [parseErrors, setParseErrors] = useState<{ line: number; message: string }[]>([]);
   const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  useEffect(() => {
-    setSubs(initialSubs);
-  }, [initialSubs]);
-
-  const filtered = subs.filter((s) => s.name.toLowerCase().includes(search.toLowerCase()));
+  const filtered = initialSubs.filter((s) => s.name.toLowerCase().includes(search.toLowerCase()));
 
   const remove = async (id: string) => {
     if (!confirm('Delete this subscription?')) return;
-    setSubs(subs.filter((s) => s.id !== id));
-    await fetch(`/api/subscriptions/${id}`, { method: 'DELETE' });
+    const response = await fetch(`/api/subscriptions/${id}`, { method: 'DELETE' });
+    if (!response.ok) {
+      setNotice('Could not delete that subscription. Please try again.');
+      return;
+    }
     router.refresh();
   };
 
   const exportCsv = () => {
-    const csv = subscriptionsToCsv(subs);
+    const csv = subscriptionsToCsv(initialSubs);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `subtrack-subscriptions-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `recurcue-subscriptions-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -71,7 +69,6 @@ export default function SubsClient({ initialSubs }: { initialSubs: Subscription[
     }
     setImporting(false);
     if (created.length) {
-      setSubs((prev) => [...created, ...prev]);
       router.refresh();
     }
     setNotice(
@@ -185,7 +182,7 @@ export default function SubsClient({ initialSubs }: { initialSubs: Subscription[
         </div>
       )}
 
-      {subs.length === 0 && !preview ? (
+      {initialSubs.length === 0 && !preview ? (
         <div className="card p-12 text-center">
           <p className="text-slate-500">No subscriptions yet. Add one or import a CSV to get started.</p>
         </div>
