@@ -1,8 +1,8 @@
-# SubTrack
+# RecurCue
 
-A production-ready SaaS for tracking and managing subscriptions. Built with Next.js 14 (App Router), Supabase (auth + DB), Stripe (payments), Tailwind CSS, and Recharts.
+**Every renewal, right on cue.** RecurCue is a subscription intelligence dashboard for seeing recurring spend, planning upcoming charges, and finding what to cancel. Built with Next.js 16 (App Router), React 19, Supabase, Stripe, Tailwind CSS, and Recharts.
 
-**Live demo (GitHub Pages, no login):** https://sebby1770.github.io/subtrack/
+**Live demo (GitHub Pages, no login):** https://sebby1770.github.io/recurcue/
 
 **Live features:**
 - Email/password auth via Supabase
@@ -51,7 +51,7 @@ cp .env.local.example .env.local
    - Publishable key → `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
    - Secret key → `STRIPE_SECRET_KEY`
 3. Go to **Product catalog → Add product**:
-   - Name: `SubTrack Pro`
+   - Name: `RecurCue Pro`
    - Price: `$5.00 USD` recurring monthly
    - Save, then click into the price and copy the **Price ID** (`price_1...`) → `STRIPE_PRO_PRICE_ID`
 4. Set up the webhook (this is how Stripe tells your app a payment succeeded):
@@ -91,7 +91,7 @@ Monthly `nextOccurrence` clamps to the last day of the target month (for example
 
 The Next app is **not** statically exported. A playable demo lives in `docs/` and is meant to be served from **GitHub Pages → Deploy from a branch → `main` / `docs`**.
 
-Open https://sebby1770.github.io/subtrack/ (or `docs/index.html` locally). Eight sample subscriptions seed `localStorage` key `subtrack-demo-v22`. Existing `subtrack-demo-v21` data is migrated on first load. The demo includes stack rank (top 5), category rank, cycle mix, collisions, weekly burn, peak and quietest months, next big charge, a **Pause unused** button, a **Pause top 3** button, a **Resume paused** button, a monthly budget input, HHI readout, and CSV import (`name,price,cycle`).
+Open https://sebby1770.github.io/recurcue/ (or `docs/index.html` locally). Eight sample subscriptions seed `localStorage` key `recurcue-demo-v30`. Existing `subtrack-demo-v22` and `subtrack-demo-v21` data migrates automatically, so the rebrand does not discard anyone's local demo data. The demo includes stack rank (top 5), category rank, cycle mix, collisions, weekly burn, peak and quietest months, next big charge, a **Pause unused** button, a **Pause top 3** button, a **Resume paused** button, a monthly budget input, HHI readout, and CSV import (`name,price,cycle`).
 
 ### 6. Run locally
 
@@ -112,11 +112,20 @@ git init && git add . && git commit -m "initial"
 
 1. Import the repo at https://vercel.com/new
 2. Add **all** environment variables from `.env.local` to the Vercel project settings (Settings → Environment Variables)
-3. Update `NEXT_PUBLIC_SITE_URL` to your production URL (e.g. `https://subtrack.vercel.app`)
+3. Update `NEXT_PUBLIC_SITE_URL` to your production URL (e.g. `https://your-project.vercel.app`)
 4. Update the Stripe webhook endpoint URL to point at your production domain (step 4 above)
 5. Add the production URL to **Supabase → Authentication → URL Configuration → Site URL** so email confirmation links work
 
 Deploy. You're live.
+
+### Rebrand migration notes
+
+Version 3.0 renamed the product and repository from **SubTrack** to **RecurCue**. The database schema, Supabase project, Stripe identifiers, and user data are unchanged. After adopting the rename:
+
+- update Supabase's allowed redirect/site URLs and Stripe's webhook endpoint if the public domain changes;
+- rename the Stripe product to **RecurCue Pro** in the dashboard (the existing price ID can stay the same);
+- update `NEXT_PUBLIC_SITE_URL` in each deployment environment; and
+- keep the old GitHub URL in bookmarks only as a redirect—the canonical repository and Pages demo now use `recurcue`.
 
 ---
 
@@ -172,7 +181,7 @@ docs/                     ← GitHub Pages static demo (main /docs)
   app.js
   .nojekyll
 
-middleware.ts             ← refreshes auth + protects routes
+proxy.ts                  ← refreshes auth + protects routes
 supabase/schema.sql       ← run this in Supabase SQL editor
 ```
 

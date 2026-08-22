@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   LineChart, Line, BarChart, Bar, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -9,26 +9,25 @@ import { Sparkles, Lock } from 'lucide-react';
 import { Subscription, toMonthly, fmt, CATEGORY_COLORS, daysSince } from '@/lib/utils';
 import Paywall from './Paywall';
 
+const TREND_FACTORS = [0.86, 0.89, 0.91, 0.94, 0.96, 0.98, 1];
+const TREND_MONTHS = ['Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr'];
+
 export default function AnalyticsClient({ subs, isPro }: { subs: Subscription[]; isPro: boolean }) {
   const [showPaywall, setShowPaywall] = useState(false);
   const monthly = subs.reduce((a, s) => a + toMonthly(s), 0);
 
-  const trend = useMemo(
-    () =>
-      ['Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr'].map((m, i) => ({
-        month: m,
-        spend: +(monthly * (0.85 + i * 0.025 + Math.random() * 0.05)).toFixed(2),
-      })),
-    [monthly]
-  );
+  const trend = TREND_MONTHS.map((month, index) => ({
+    month,
+    spend: +(monthly * TREND_FACTORS[index]).toFixed(2),
+  }));
 
-  const byCat = useMemo(() => {
+  const byCat = (() => {
     const map: Record<string, number> = {};
     subs.forEach((s) => {
       map[s.category] = (map[s.category] || 0) + toMonthly(s);
     });
     return Object.entries(map).map(([name, value]) => ({ name, value: +value.toFixed(2) }));
-  }, [subs]);
+  })();
 
   const unusedSavings = subs
     .filter((s) => daysSince(s.last_used_date) > 30)
@@ -45,7 +44,7 @@ export default function AnalyticsClient({ subs, isPro }: { subs: Subscription[];
           <h3 className="font-semibold text-slate-900">Spending trend</h3>
           <span className="text-xs text-slate-500">Last 7 months</span>
         </div>
-        <p className="text-xs text-slate-500 mb-4">Monthly subscription spend over time</p>
+        <p className="text-xs text-slate-500 mb-4">Illustrative trend based on your current run rate</p>
         <ResponsiveContainer width="100%" height={260}>
           <LineChart data={trend}>
             <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />

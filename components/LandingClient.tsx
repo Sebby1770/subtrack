@@ -1,10 +1,13 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { CreditCard, Check, BarChart3, Bell, Sparkles } from 'lucide-react';
+import { BarChart3, Bell, Sparkles } from 'lucide-react';
+import { BrandLockup } from '@/components/Brand';
 
 export default function LandingClient() {
+  const router = useRouter();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,7 +32,7 @@ export default function LandingClient() {
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setMessage(error.message);
-      else window.location.href = '/dashboard';
+      else router.replace('/dashboard');
     }
     setLoading(false);
   };
@@ -38,12 +41,7 @@ export default function LandingClient() {
     <div className="min-h-screen">
       {/* Nav */}
       <nav className="px-6 md:px-10 py-5 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 bg-slate-900 rounded-lg flex items-center justify-center">
-            <CreditCard size={16} className="text-white" />
-          </div>
-          <span className="display text-xl font-medium">SubTrack</span>
-        </div>
+        <BrandLockup />
       </nav>
 
       {/* Hero + auth */}

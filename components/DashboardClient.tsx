@@ -1,18 +1,27 @@
 'use client';
 
-import { useMemo } from 'react';
 import Link from 'next/link';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { Calendar } from 'lucide-react';
 import { Subscription, toMonthly, fmt, CATEGORY_COLORS, daysBetween, daysSince, isActiveSub } from '@/lib/utils';
 import { arr, cancelUnusedSavings, collisionDays, duplicateNames, herfindahl, largestCategory, mrr, nextBigCharge, pausedMrr, quietestMonth, upcomingCharges, upcomingTotal, weeklyBurn } from '@/lib/forecast';
 
+function categorySeries(subs: Subscription[]) {
+  const totals: Record<string, number> = {};
+  subs.forEach((sub) => {
+    totals[sub.category] = (totals[sub.category] || 0) + toMonthly(sub);
+  });
+  return Object.entries(totals)
+    .filter(([, value]) => value > 0)
+    .map(([name, value]) => ({ name, value: +value.toFixed(2) }));
+}
+
 export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   const monthlyTotal = mrr(subs);
   const yearlyTotal = arr(subs);
   const pausedCount = subs.filter((s) => s.status === 'paused').length;
 
-  const dupeGroups = useMemo(() => duplicateNames(subs), [subs]);
+  const dupeGroups = duplicateNames(subs);
   const unused = subs.filter((s) => isActiveSub(s) && daysSince(s.last_used_date) > 30);
   const wastedMonthly = cancelUnusedSavings(subs);
   const dupeSubCount = dupeGroups.reduce((n, g) => n + g.length, 0);
@@ -27,20 +36,12 @@ export default function DashboardClient({ subs }: { subs: Subscription[] }) {
   const quiet = quietestMonth(subs, new Date().getUTCFullYear());
   const pausedLift = pausedMrr(subs);
 
-  const pieData = useMemo(() => {
-    const map: Record<string, number> = {};
-    subs.forEach((s) => {
-      map[s.category] = (map[s.category] || 0) + toMonthly(s);
-    });
-    return Object.entries(map)
-      .filter(([, value]) => value > 0)
-      .map(([name, value]) => ({ name, value: +value.toFixed(2) }));
-  }, [subs]);
+  const pieData = categorySeries(subs);
 
   if (subs.length === 0) {
     return (
       <div className="card p-12 text-center">
-        <h3 className="display text-2xl font-medium mb-2">Welcome to SubTrack</h3>
+        <h3 className="display text-2xl font-medium mb-2">Welcome to RecurCue</h3>
         <p className="text-slate-500 mb-6">Add your first subscription to get started.</p>
         <p className="text-xs text-slate-400">Click &ldquo;Add subscription&rdquo; in the top-right corner.</p>
       </div>

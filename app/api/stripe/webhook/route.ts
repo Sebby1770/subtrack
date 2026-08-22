@@ -23,9 +23,9 @@ export async function POST(req: NextRequest) {
       sig,
       process.env.STRIPE_WEBHOOK_SECRET!
     );
-  } catch (err: any) {
-    console.error('Webhook signature verification failed:', err.message);
-    return NextResponse.json({ error: `Webhook error: ${err.message}` }, { status: 400 });
+  } catch (err) {
+    console.error('Webhook signature verification failed:', err);
+    return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 400 });
   }
 
   const supabase = createServiceClient();
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
         break;
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     // Return 500 so Stripe retries delivery. If we returned 200, the
     // event would be lost and the user's Pro status would be stuck.
     console.error(`Webhook handler failed for ${event.type}:`, err);
