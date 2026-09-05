@@ -189,6 +189,46 @@ export const cashflowByMonth = (subs: Subscription[], year: number): number[] =>
   return amounts;
 };
 
+export type RollingCashflowMonth = {
+  year: number;
+  month: number;
+  amount: number;
+  chargeCount: number;
+};
+
+/**
+ * Forward cashflow grouped into UTC calendar months. The first month begins at
+ * `fromISO` rather than including charges that already happened earlier that month.
+ */
+export const rollingCashflow = (
+  subs: Subscription[],
+  fromISO = utcTodayISO(),
+  monthCount = 12
+): RollingCashflowMonth[] => {
+  const from = fromISO.slice(0, 10);
+  if (!ISO_DATE.test(from)) return [];
+  const take = Number.isFinite(monthCount) ? Math.min(60, Math.max(0, Math.floor(monthCount))) : 0;
+  const start = parseISODate(from);
+  const months: RollingCashflowMonth[] = [];
+
+  for (let offset = 0; offset < take; offset += 1) {
+    const cursor = new Date(Date.UTC(start.year, start.month - 1 + offset, 1));
+    const year = cursor.getUTCFullYear();
+    const month = cursor.getUTCMonth() + 1;
+    const rangeStart = offset === 0 ? from : toISODate(year, month, 1);
+    const rangeEnd = toISODate(year, month, daysInMonth(year, month));
+    const charges = chargesInRange(subs, rangeStart, rangeEnd);
+    months.push({
+      year,
+      month,
+      amount: charges.reduce((sum, charge) => sum + charge.amount, 0),
+      chargeCount: charges.length,
+    });
+  }
+
+  return months;
+};
+
 export type StackRankRow = { name: string; mrr: number; share: number };
 
 /**

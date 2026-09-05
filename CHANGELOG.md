@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Full subscription management with edit, pause/resume, mark-used, delete, status filters, renewal sorting, import limits, and accessible feedback states.
+- Strict shared validation for subscription create/patch payloads, plus forward 12-month renewal cashflow calculations and regression tests.
+- Subscription API authorization/error regression tests and a GitHub Actions quality pipeline that runs without production credentials.
+
+### Changed
+- Replaced illustrative “AI” claims and arbitrary growth factors with deterministic renewal-date forecasts, true duplicate-name detection, and usage-based savings reviews.
+- Hardened Supabase with explicit Data API grants, owner-scoped RLS policies, protected entitlement writes, validation constraints, and an active-renewal index.
+- Raised the supported runtime to Node.js 22+ and enabled strict TypeScript checking.
+
 ## [3.0.0] — 2026-08-22
 
 ### Changed

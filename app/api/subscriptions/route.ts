@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { autoCategorize } from '@/lib/utils';
-import type { Cycle, SubStatus } from '@/lib/utils';
-
-const CYCLES: Cycle[] = ['weekly', 'monthly', 'yearly'];
-const STATUSES: SubStatus[] = ['active', 'paused', 'canceled'];
+import { validateSubscriptionCreate } from '@/lib/subscription-input';
 
 export async function GET() {
   const supabase = await createClient();
@@ -17,7 +13,10 @@ export async function GET() {
     .eq('user_id', user.id)
     .order('created_at', { ascending: false });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error('Failed to list subscriptions:', error);
+    return NextResponse.json({ error: 'Could not load subscriptions.' }, { status: 500 });
+  }
   return NextResponse.json(data);
 }
 
@@ -26,42 +25,27 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const body = await req.json();
-  const { name, price, cycle, category, next_charge_date, last_used_date, status, notes } = body;
-  if (!name || price == null || !cycle) {
-    return NextResponse.json({ error: 'Missing fields' }, { status: 400 });
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Request body must be valid JSON.' }, { status: 400 });
   }
-  if (!CYCLES.includes(cycle)) {
-    return NextResponse.json({ error: 'Invalid cycle' }, { status: 400 });
-  }
-  if (status != null && status !== '' && !STATUSES.includes(status)) {
-    return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
-  }
-
-  const parsedPrice = parseFloat(price);
-  if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
-    return NextResponse.json({ error: 'Invalid price' }, { status: 400 });
-  }
-
-  const nextCharge = new Date();
-  nextCharge.setDate(nextCharge.getDate() + (cycle === 'weekly' ? 7 : cycle === 'yearly' ? 365 : 30));
+  const parsed = validateSubscriptionCreate(body);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   const { data, error } = await supabase
     .from('subscriptions')
     .insert({
       user_id: user.id,
-      name,
-      price: parsedPrice,
-      cycle,
-      category: category || autoCategorize(name),
-      next_charge_date: next_charge_date || nextCharge.toISOString().split('T')[0],
-      last_used_date: last_used_date || new Date().toISOString().split('T')[0],
-      status: status || 'active',
-      notes: notes ?? null,
+      ...parsed.value,
     })
     .select()
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  if (error) {
+    console.error('Failed to create subscription:', error);
+    return NextResponse.json({ error: 'Could not create the subscription.' }, { status: 500 });
+  }
+  return NextResponse.json(data, { status: 201 });
 }

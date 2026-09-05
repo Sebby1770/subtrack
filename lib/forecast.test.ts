@@ -19,6 +19,7 @@ import {
   pausedMrr,
   peakMonth,
   quietestMonth,
+  rollingCashflow,
   stackRank,
   toYearly,
   upcomingCharges,
@@ -277,6 +278,27 @@ describe('cashflowByMonth', () => {
       next_charge_date: '2025-12-10',
     });
     expect(cashflowByMonth([s], 2026).every((n) => n === 8)).toBe(true);
+  });
+});
+
+describe('rollingCashflow', () => {
+  it('starts at the supplied day and crosses the year boundary', () => {
+    const beforeStart = sub({ name: 'Early', price: 5, cycle: 'yearly', next_charge_date: '2026-12-01' });
+    const afterStart = sub({ name: 'Late', price: 7, cycle: 'monthly', next_charge_date: '2026-12-20' });
+    const months = rollingCashflow([beforeStart, afterStart], '2026-12-15', 3);
+
+    expect(months.map(({ year, month }) => `${year}-${month}`)).toEqual(['2026-12', '2027-1', '2027-2']);
+    expect(months.map(({ amount, chargeCount }) => ({ amount, chargeCount }))).toEqual([
+      { amount: 7, chargeCount: 1 },
+      { amount: 7, chargeCount: 1 },
+      { amount: 7, chargeCount: 1 },
+    ]);
+  });
+
+  it('clamps the requested length and rejects malformed start dates', () => {
+    expect(rollingCashflow([], '2026-01-01', -1)).toEqual([]);
+    expect(rollingCashflow([], 'not-a-date', 12)).toEqual([]);
+    expect(rollingCashflow([], '2026-01-01', 100)).toHaveLength(60);
   });
 });
 

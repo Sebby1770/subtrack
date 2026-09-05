@@ -6,7 +6,8 @@
 
 **Live features:**
 - Email/password auth via Supabase
-- Per-user subscription tracking with row-level security
+- Per-user subscription tracking with explicit Data API grants and row-level security
+- Validated create/edit/pause/resume/mark-used/delete workflows with renewal, category, status, and notes
 - Dashboard with MRR, yearly / ARR, weekly burn, upcoming charges, next big charge, 30-day total, collision-day count, quietest month, resume-paused lift, category breakdown, HHI, and largest category
 - Cancel-unused savings (MRR of active subs idle 30+ days) and duplicate name count
 - What-if page: stack rank (top 5), category rank, cycle mix, charge collisions, pause-top-3 savings, resume-paused lift, weekly burn, peak and quietest months, next big charge, 30-day total, monthly budget (over/under), HHI, largest category, unused savings, duplicate names, 12-month UTC cashflow table
@@ -16,7 +17,7 @@
 - Smart alerts (duplicates, unused, upcoming renewals)
 - Auto-categorization of new subscriptions
 - Paused / canceled status — MRR treats paused and canceled as $0
-- $5/mo Pro tier via Stripe Checkout, gated AI features
+- $5/mo Pro tier via Stripe Checkout for renewal planning and ranked savings scenarios
 - Mobile responsive
 - Pure money/calendar/CSV engines with Vitest (`npm test`) — no live Stripe or Supabase required
 - Static GitHub Pages demo (`docs/`) — list, add/pause, pause unused, pause top 3, resume paused, calendar, CSV import/export, budget, HHI, stack rank, category rank, cycle mix, collisions, peak and quietest months, next big charge, unused savings, duplicate names
@@ -25,7 +26,7 @@
 
 ## Setup
 
-You'll need accounts on **Supabase**, **Stripe**, and **Vercel** (all free to start). Total setup time: 30–60 minutes.
+You'll need **Node.js 22+** and accounts on **Supabase**, **Stripe**, and **Vercel** (all free to start). Total setup time: 30–60 minutes.
 
 ### 1. Install
 
@@ -41,7 +42,7 @@ cp .env.local.example .env.local
    - `Project URL` → `NEXT_PUBLIC_SUPABASE_URL`
    - `anon public` key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `service_role` key → `SUPABASE_SERVICE_ROLE_KEY` (keep this secret — server-only)
-3. Open the **SQL Editor**, paste the contents of `supabase/schema.sql`, and run it. This creates the `profiles` and `subscriptions` tables, RLS policies, and an auto-profile-on-signup trigger. Re-run it after upgrading to 2.0.0 — the script is idempotent and adds `status` and `notes` without dropping data.
+3. Open the **SQL Editor**, paste the contents of `supabase/schema.sql`, and run it. This creates the `profiles` and `subscriptions` tables, explicit authenticated-role grants, ownership-based RLS policies, validation constraints, indexes, and an auto-profile-on-signup trigger. Re-run the idempotent script after pulling schema changes; it does not drop subscription rows.
 4. Go to **Authentication → Providers** and make sure Email is enabled. For local dev you can disable "Confirm email" so signups work without inbox round-trips.
 
 ### 3. Stripe
@@ -77,15 +78,17 @@ cp .env.local.example .env.local
 
 ### 4. Tests
 
-Forecast, calendar, and CSV parsers are pure TypeScript. They do not call Stripe or Supabase.
+Forecast, calendar, CSV, and subscription-input validation are pure TypeScript. Subscription route tests mock Supabase to verify authentication, owner filtering, input rejection, and safe error responses. Tests do not call live Stripe or Supabase services.
 
 ```bash
 npm test
 ```
 
+Run `npm run verify` for tests, lint, generated route types, strict TypeScript checking, and the production build. GitHub Actions runs the same checks on pull requests and `main`/`codex/**` pushes using build-only placeholder credentials; it does not exercise live authentication or billing.
+
 Monthly `nextOccurrence` clamps to the last day of the target month (for example `2026-01-31` → `2026-02-28`) and then walks from that clamped date.
 
-`cancelUnusedSavings` uses `daysSince(last_used_date)` and only counts active subscriptions. `duplicateNames` groups on lowercase name. `cashflowByMonth(subs, year)` sums `chargesInRange` for each UTC calendar month. `herfindahl` is the sum of squared category shares of active MRR (0 if MRR is 0). `largestCategory` returns `{name, mrr, share}` or null. `budgetGap(subs, monthlyBudget)` returns `{budget, mrr, gap}` with `gap = mrr - budget` (positive means over budget). `stackRank` ranks active subs by monthly MRR desc then name (`share` of total MRR is 0 if MRR is 0). `peakMonth(subs, year)` is `{month, amount}` of the max `cashflowByMonth` total (ties: smallest month). `nextBigCharge` is the largest upcoming charge within N days (ties: earlier date then name; null if none). `weeklyBurn` is `mrr * 12 / 52`. `cycleMix` counts active subs and MRR by weekly/monthly/yearly. `collisionDays` lists upcoming dates with two or more charges. `pauseTopSavings(subs, n)` is the MRR of the top `n` stack-rank rows (`n` floored; below 1 is empty). `quietestMonth` is `{month, amount}` of the min `cashflowByMonth` total (ties: smallest month). `pausedMrr` prices paused rows as if they were active. `categoryRank` ranks active categories by MRR desc then name. `upcomingTotal` sums `upcomingCharges`.
+`cancelUnusedSavings` uses `daysSince(last_used_date)` and only counts active subscriptions. `duplicateNames` groups on lowercase name. `cashflowByMonth(subs, year)` sums `chargesInRange` for each UTC calendar month, while `rollingCashflow(subs, fromISO, months)` produces a forward renewal-date forecast beginning on the supplied day. `herfindahl` is the sum of squared category shares of active MRR (0 if MRR is 0). `largestCategory` returns `{name, mrr, share}` or null. `budgetGap(subs, monthlyBudget)` returns `{budget, mrr, gap}` with `gap = mrr - budget` (positive means over budget). `stackRank` ranks active subs by monthly MRR desc then name (`share` of total MRR is 0 if MRR is 0). `peakMonth(subs, year)` is `{month, amount}` of the max `cashflowByMonth` total (ties: smallest month). `nextBigCharge` is the largest upcoming charge within N days (ties: earlier date then name; null if none). `weeklyBurn` is `mrr * 12 / 52`. `cycleMix` counts active subs and MRR by weekly/monthly/yearly. `collisionDays` lists upcoming dates with two or more charges. `pauseTopSavings(subs, n)` is the MRR of the top `n` stack-rank rows (`n` floored; below 1 is empty). `quietestMonth` is `{month, amount}` of the min `cashflowByMonth` total (ties: smallest month). `pausedMrr` prices paused rows as if they were active. `categoryRank` ranks active categories by MRR desc then name. `upcomingTotal` sums `upcomingCharges`.
 
 ### 5. GitHub Pages demo
 
@@ -147,7 +150,7 @@ app/
       webhook/route.ts    ← updates is_pro on payment events
     subscriptions/
       route.ts            ← GET (list) + POST (create)
-      [id]/route.ts       ← DELETE
+      [id]/route.ts       ← validated PATCH + owner-scoped DELETE
   auth/callback/route.ts  ← Supabase email confirmation handler
   page.tsx                ← landing + login
   layout.tsx
@@ -157,11 +160,11 @@ components/
   AppShell.tsx            ← sidebar + header + modals
   LandingClient.tsx       ← marketing + auth form
   DashboardClient.tsx
-  SubsClient.tsx          ← CSV import / export
+  SubsClient.tsx          ← filter/sort/edit/status/usage/delete + CSV import/export
   CalendarClient.tsx
-  AnalyticsClient.tsx     ← Pro-gated AI predictions
+  AnalyticsClient.tsx     ← renewal cashflow + Pro planning scenarios
   WhatIfClient.tsx        ← stack rank, peak month, next big charge, budget, HHI, unused savings, cashflow
-  AlertsClient.tsx        ← Pro-gated AI suggestions
+  AlertsClient.tsx        ← duplicates, renewals, inactivity + Pro savings review
   AddModal.tsx
   Paywall.tsx             ← Stripe Checkout trigger
 
@@ -172,8 +175,10 @@ lib/
   utils.ts                ← types, formatters, auto-categorization
   forecast.ts             ← MRR/ARR, weeklyBurn, cycleMix, collisionDays, pauseTopSavings, quietestMonth, pausedMrr, categoryRank, upcomingTotal, stackRank, peakMonth, nextBigCharge, herfindahl, largestCategory, budgetGap, cancelUnusedSavings, duplicateNames, cashflowByMonth, nextOccurrence, charges, month grid
   csv.ts                  ← csvEscape, import / export
+  subscription-input.ts   ← strict create/patch validation and allowlisting
   forecast.test.ts
   csv.test.ts
+  subscription-input.test.ts
 
 docs/                     ← GitHub Pages static demo (main /docs)
   index.html
@@ -197,18 +202,17 @@ supabase/schema.sql       ← run this in Supabase SQL editor
 6. **Independently**, Stripe sends a webhook to `/api/stripe/webhook` with `checkout.session.completed`. Your handler verifies the signature, then sets `is_pro = true` on the user's profile row using the service-role Supabase client
 7. Money lands in your Stripe balance, which auto-pays out to your bank
 
-When a user cancels (via Stripe's customer portal — you can add a link to it later), Stripe sends `customer.subscription.deleted`, and the webhook flips `is_pro` back to `false`.
+When a user cancels through the existing Stripe Customer Portal action, Stripe sends `customer.subscription.deleted`, and the webhook flips `is_pro` back to `false`.
 
 ---
 
 ## Going further
 
 **Things to add when you're ready:**
-- **Stripe customer portal**: one extra API route + button so users can manage/cancel their subscription themselves. ~20 lines of code.
-- **Real AI features**: replace the heuristic categorization and predictions with calls to the Anthropic or OpenAI API. The places to change are in `lib/utils.ts` (`autoCategorize`) and the prediction blocks in `AnalyticsClient.tsx` / `AlertsClient.tsx`.
+- **Optional AI enrichment**: summarize the deterministic forecast and savings evidence with a clearly labelled model-generated explanation; keep prices, dates, and calculations source-backed.
 - **Email/push notifications** for upcoming charges: add a Vercel cron job that runs daily, queries `subscriptions` where `next_charge_date` is within 3 days, and sends emails via Resend.
 - **OAuth providers**: enable Google/Apple in Supabase's auth providers — no code changes needed, the existing `signInWithOAuth` just needs a button on the landing page.
-- **Usage tracking**: add a `last_used_date` updater (e.g. a browser extension or manual button) to make the "unused" detection meaningful.
+- **Automated usage signals**: complement the existing manual “used today” action with an opt-in browser extension or receipt integration.
 
 ---
 
@@ -216,4 +220,4 @@ When a user cancels (via Stripe's customer portal — you can add a link to it l
 
 - **Test mode vs live mode**: keep Stripe in test mode until you're ready to take real payments. To go live, swap your Stripe keys for live ones (`sk_live_...`) and re-create the Pro product in live mode (test products don't transfer).
 - **Free tier limits**: Supabase free tier is plenty for hundreds of users. Vercel hobby tier is fine until you hit serious traffic. Stripe takes ~2.9% + 30¢ per transaction with no monthly fee.
-- **Security**: the service-role Supabase key bypasses RLS. It's only used in `/api/stripe/webhook` and never exposed to the client. Don't import `createServiceClient` from any client component.
+- **Security**: the service-role Supabase key bypasses RLS. It is used only by server-side Stripe checkout/webhook code and is never exposed to the client. Don't import `createServiceClient` from any client component.

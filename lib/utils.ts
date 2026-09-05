@@ -30,13 +30,20 @@ export const fmt = (n: number): string => `$${n.toFixed(2)}`;
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
   Entertainment: ['netflix', 'hulu', 'disney', 'hbo', 'prime video', 'paramount', 'peacock', 'stan', 'binge'],
   Music: ['spotify', 'apple music', 'tidal', 'deezer', 'youtube music', 'soundcloud'],
-  Productivity: ['notion', 'adobe', 'figma', 'slack', 'linear', 'asana', 'microsoft', 'office', 'dropbox', 'github'],
+  Productivity: ['notion', 'adobe', 'figma', 'slack', 'linear', 'asana', 'microsoft', 'office', 'dropbox'],
   AI: ['chatgpt', 'claude', 'midjourney', 'openai', 'anthropic', 'perplexity', 'cursor', 'copilot'],
   News: ['nyt', 'times', 'wsj', 'economist', 'substack', 'medium', 'guardian'],
   Storage: ['icloud', 'google one', 'backblaze'],
   Fitness: ['peloton', 'strava', 'whoop', 'fitbit', 'gym', 'classpass'],
   Gaming: ['xbox', 'playstation', 'nintendo', 'steam', 'epic games'],
+  Developer: ['github', 'gitlab', 'vercel', 'netlify', 'heroku', 'digitalocean', 'aws', 'azure'],
+  Education: ['coursera', 'udemy', 'skillshare', 'masterclass', 'duolingo'],
+  Finance: ['xero', 'quickbooks', 'ynab', 'tradingview'],
+  Utilities: ['mobile', 'internet', 'electricity', 'energy', 'vpn'],
+  Health: ['headspace', 'calm', 'medibank', 'bupa'],
 };
+
+export const SUBSCRIPTION_CATEGORIES = [...Object.keys(CATEGORY_KEYWORDS), 'Other'] as const;
 
 export const autoCategorize = (name: string): string => {
   const n = name.toLowerCase();
@@ -55,6 +62,11 @@ export const CATEGORY_COLORS: Record<string, string> = {
   Storage: '#334155',
   Fitness: '#0ea5e9',
   Gaming: '#7c3aed',
+  Developer: '#0284c7',
+  Education: '#059669',
+  Finance: '#16a34a',
+  Utilities: '#d97706',
+  Health: '#e11d48',
   Other: '#cbd5e1',
 };
 

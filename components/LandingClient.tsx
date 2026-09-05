@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { BarChart3, Bell, Sparkles } from 'lucide-react';
+import { BarChart3, Bell, CalendarClock } from 'lucide-react';
 import { BrandLockup } from '@/components/Brand';
 
 export default function LandingClient() {
@@ -48,19 +48,19 @@ export default function LandingClient() {
       <div className="max-w-6xl mx-auto px-6 md:px-10 pt-12 md:pt-20 pb-16 grid md:grid-cols-2 gap-12 items-center">
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full mb-5">
-            <Sparkles size={12} /> Now with AI insights
+            <CalendarClock size={12} /> Renewal intelligence, not guesswork
           </div>
           <h1 className="display text-5xl md:text-6xl font-medium leading-[1.05] text-slate-900">
             Take control of your subscriptions.
           </h1>
           <p className="text-lg text-slate-600 mt-5 leading-relaxed">
-            Track every recurring charge, spot duplicates, and cancel what you don&apos;t use. The average person wastes $200/month on forgotten subscriptions.
+            Track every recurring charge, spot genuine duplicates, and decide what to pause or cancel using your own renewal and usage data.
           </p>
           <div className="mt-8 space-y-3">
             {[
               { icon: BarChart3, text: 'Spending analytics across all your subs' },
               { icon: Bell, text: 'Smart alerts before you get charged' },
-              { icon: Sparkles, text: 'AI suggestions on what to cancel' },
+              { icon: CalendarClock, text: 'Ranked savings opportunities from your own data' },
             ].map(({ icon: Icon, text }) => (
               <div key={text} className="flex items-center gap-3 text-slate-700">
                 <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center">
