@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createServiceClient } from '@/lib/supabase/server';
 
 export async function POST() {
   try {
@@ -14,9 +14,13 @@ export async function POST() {
     // Get or create a Stripe customer for this Supabase user.
     const { data: profile } = await supabase
       .from('profiles')
-      .select('stripe_customer_id')
+      .select('is_pro, stripe_customer_id')
       .eq('id', user.id)
       .single();
+
+    if (profile?.is_pro) {
+      return NextResponse.json({ error: 'Your account already has Pro access.' }, { status: 409 });
+    }
 
     let customerId = profile?.stripe_customer_id;
 
@@ -27,7 +31,9 @@ export async function POST() {
       });
       customerId = customer.id;
 
-      const { error: updateError } = await supabase
+      // Profile billing/entitlement fields are intentionally not writable by a
+      // browser-authenticated client. This server-only route uses service role.
+      const { error: updateError } = await createServiceClient()
         .from('profiles')
         .update({ stripe_customer_id: customerId })
         .eq('id', user.id);
